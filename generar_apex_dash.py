@@ -280,6 +280,29 @@ def left_gaps(l, t, w, h):
     return it
 
 
+LAPPED = "#FF2979FF"    # relative: doblados (una vuelta o mas por detras)
+LAPPING = "#FFFF9100"   # relative: te van a doblar (una vuelta o mas por delante)
+
+
+def lap_color_js(slot, ahead):
+    """Color de un coche del relative segun la vuelta de carrera respecto al jugador.
+    Su posicion en pista se estima con mi % de vuelta y su gap en segundos; asi la diferencia
+    de _CurrentLap se corrige cuando la linea de meta queda entre los dos."""
+    s_ = P + slot
+    return (f"function n(v){{ if (v === null || v === undefined) return null; const s = String(v);"
+            f" const m = s.match(/(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)/);"
+            f" const x = m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : parseFloat(s); return isNaN(x) ? null : x; }}"
+            f" const ol = n($prop('{s_}_CurrentLap')), ml = n($prop('{G}CurrentLap'));"
+            f" if (!$prop('{s_}_Name') || ol === null || ml === null) return '{WHITE}';"
+            f" const pct = n($prop('{G}TrackPositionPercent')) || 0;"
+            f" let lt = n($prop('{P}EstimatedLapTime')); if (!(lt > 0)) lt = n($prop('{G}BestLapTime'));"
+            f" if (!(lt > 0)) lt = n($prop('{s_}_LastLapTime'));"
+            f" const fr = lt > 0 ? Math.min(0.5, Math.abs(n($prop('{s_}_Gap')) || 0) / lt) : 0;"
+            f" let op = pct {'+' if ahead else '-'} fr; op -= Math.floor(op);"
+            f" const d = Math.round(ol + op - ml - pct);"
+            f" return d < 0 ? '{LAPPED}' : (d > 0 ? '{LAPPING}' : '{WHITE}');")
+
+
 def left_relative(l, t, w, h):
     it = [rect("Rel bg", l, t, w, h)]
     slots = [("DriverAhead_02", "-"), ("DriverAhead_01", "-"), ("DriverAhead_00", "-"),
@@ -307,8 +330,11 @@ def left_relative(l, t, w, h):
             x, cw, a = cols[key]
             col = ACCENT if me else (LABEL if key == "num" else
                                      (WHITE if key != "gap" else (GREEN if sign == "+" else RED)))
-            it.append(text(f"Rel {i} {key}", x, y, cw, rh, 22, expr=expr, align=a, bold=me or key == "gap",
-                           color=col))
+            t_ = text(f"Rel {i} {key}", x, y, cw, rh, 22, expr=expr, align=a, bold=me or key == "gap",
+                      color=col)
+            if not me and key in ("pos", "name"):
+                t_["Bindings"]["TextColor"] = js(lap_color_js(slot, sign == "-"))
+            it.append(t_)
     return it
 
 
