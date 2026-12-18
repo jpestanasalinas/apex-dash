@@ -477,6 +477,41 @@ def rating_cells(l, t, w, h, gap):
     return it + [v]
 
 
+# ---------- barras de sectores (bajo el delta) ----------
+PURPLE = "#FFD500F9"
+SECTORS_MAX = 12          # se crean tantas barras y se muestran las que tenga el circuito
+SECTORS_N = f"if(isnull([{G}SectorsCount],0) > 0, [{G}SectorsCount], 3)"
+JS_SECTOR = (
+    "function s(v){ if (v === null || v === undefined) return 0; const m = String(v).match(/(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)/);"
+    " return m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : (parseFloat(v) || 0); }"
+    # morado: mejor de la sesion (clase); verde: mejor personal; amarillo: mas lento
+    " function col(i, t){ if (!(t > 0)) return null; const pb = s(bestsectortime(i, false));"
+    " let sb = s(getbestsplittime_playerclassonly(i)); if (pb > 0 && sb > 0 && sb < pb * 0.7) sb = 0;"
+    " const best = pb > 0 && sb > 0 ? Math.min(pb, sb) : (pb || sb);"
+    f" if (best > 0 && t <= best + 0.0005) return '{PURPLE}'; if (pb > 0 && t <= pb + 0.0005) return '{GREEN}';"
+    f" return '{YELLOW}'; }}"
+)
+
+
+def sector_bars(l, t, w, h, gap=6.0):
+    """Una barra por sector. Hechos en esta vuelta: color vivo; el actual, gris claro;
+    los que faltan, el color de la vuelta anterior atenuado."""
+    it = []
+    for i in range(1, SECTORS_MAX + 1):
+        l, w = float(l), float(w)  # NCalc divide enteros sin decimales
+        bar = rect(f"Sector {i}", l, t, w, h, bg="#FF2A2F36", radius=4,
+                   visible=f"{i} <= {SECTORS_N}")
+        bar["Bindings"]["Left"] = f(f"({l} + ({i} - 1) * ({w} + {gap}) / ({SECTORS_N})) * {SX}")
+        bar["Bindings"]["Width"] = f(f"(({w} + {gap}) / ({SECTORS_N}) - {gap}) * {SX}")
+        bar["Bindings"]["BackgroundColor"] = js(
+            f"{JS_SECTOR} const i = {i}; const cur = parseInt($prop('{G}CurrentSectorIndex')) || 0;"
+            " if (i < cur) return col(i, s(currentlapgetsectortime(i, false))) || '#FF2A2F36';"
+            " if (i === cur) return '#FF5A6470';"
+            " const c = col(i, s(lastlapgetsectortime(i, false))); return c ? '#80' + c.substring(3) : '#FF2A2F36';")
+        it.append(bar)
+    return it
+
+
 # ---------- PANTALLA 1: CARRERA ----------
 TOP_ROW = 84  # alto real de la fila superior de Carrera (antes ~117)
 
@@ -512,11 +547,11 @@ def race(view=0, next_sid=None):
     it += LEFT_VIEWS[view](24, 184, 420, 386)
     it += page_dots(24, 184, 420, view)
     # centro: delta arriba, marcha y velocidad debajo
-    it.append(rect("Delta bg", 454, 64, 372, 110, bg_expr=f"if({DELTA} < 0, '#FF0B3D23', '#FF3D0B12')"))
-    it.append(label("Delta lbl", 454, 70, 372, "DELTA"))
-    it.append(text("Delta", 454, 94, 372, 76, 64, bold=True,
+    it.append(rect("Delta bg", 454, 64, 372, 82, bg_expr=f"if({DELTA} < 0, '#FF0B3D23', '#FF3D0B12')"))
+    it.append(text("Delta", 454, 64, 372, 82, 64, bold=True,
                    expr=f"format({DELTA}, '+0.000;-0.000')",
                    color_expr=f"if({DELTA} < 0, '{GREEN}', '{RED}')"))
+    it += sector_bars(454, 152, 372, 22)
     it.append(rect("Centro bg", 454, 184, 372, 386))
     it.append(text("Marcha", 454, 188, 372, 252, 240, expr=f"isnull([{G}Gear],'N')", bold=True,
                    color_expr=f"if({REDLINE}, '{RED}', '{WHITE}')"))
