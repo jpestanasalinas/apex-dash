@@ -1,0 +1,92 @@
+# Apex Dash
+
+Dashboard propio para [SimHub](https://www.simhubdash.com/), pensado para **iRacing** y **AC EVO** y para usarse en un móvil en horizontal (1600×720, formato 20:9).
+
+El dashboard no se edita a mano en el editor de SimHub: lo genera un script de Python, que crea el `.djson` y el paquete `.simhubdash` listo para importar.
+
+![Pantalla Carrera](docs/img/carrera.png)
+
+> Las capturas están hechas sin juego en marcha, por eso los valores aparecen vacíos (`--`, `0`).
+
+## Pantallas
+
+Las cuatro pantallas principales rotan con los botones de página de SimHub. Las subpantallas se abren tocando el propio dashboard.
+
+### Carrera
+
+La pantalla principal durante la conducción.
+
+- **Fila superior:** iconos de estado del coche (luces, limpiaparabrisas, motor apagado/contacto/arrancado), incidentes con el límite de la sesión, delta en vivo frente a la mejor vuelta, tiempo de sesión, posición y vuelta.
+- **Centro:** marcha, velocidad y RPM.
+- **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa):
+  1. Gap con el coche de delante y el de detrás.
+  2. Relative compacto de ±3 coches, con el color de su clase.
+  3. Tiempos: predicha, última y mejor.
+- **Derecha:** última y mejor vuelta y una gráfica en vivo de acelerador (verde) y freno (rojo).
+- **Fila inferior:** TC, ABS, reparto de frenada y mapa motor (TC y ABS se iluminan cuando actúan); combustible, consumo medio y vueltas restantes.
+- **Marco de bandera:** el borde de la pantalla toma el color de la bandera activa (verde, amarilla, azul, blanca, negra, a cuadros).
+- Aviso parpadeante de **PIT LIMITER**.
+
+### Pitwall
+
+Pantalla con pestañas táctiles en la barra lateral.
+
+| Relative | Vueltas | Sesión |
+|---|---|---|
+| ![Pitwall - Relative](docs/img/pitwall.png) | ![Pitwall - Vueltas](docs/img/pitwall-vueltas.png) | ![Pitwall - Sesión](docs/img/pitwall-sesion.png) |
+
+- **Relative:** posición, clase, dorsal, piloto, licencia/iRating, última, mejor y gap de los coches que tienes cerca.
+- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con el gap al líder.
+- **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
+- **Sesión:** circuito, tipo de sesión, tiempo restante, posición, temperaturas de pista y aire, mejores vueltas y resumen de combustible.
+
+### Neumáticos
+
+![Pantalla Neumáticos](docs/img/neumaticos.png)
+
+Para cada rueda: temperatura en tres zonas (exterior, centro e interior, colocadas como se ven desde el coche), presión, desgaste y temperatura del freno. Las zonas se colorean por temperatura: azul frío (< 70 °C), verde ok (70–95 °C), amarillo alto (95–105 °C), rojo muy alto (≥ 105 °C). En el centro, temperaturas de agua y aceite y el reparto de frenada.
+
+### Estrategia
+
+![Pantalla Estrategia](docs/img/estrategia.png)
+
+Combustible restante, consumo medio y de la última vuelta, vueltas que da el depósito, vueltas que quedan de carrera, litros que faltan para terminar (con una vuelta de margen), sesión, tiempo restante y si estás en pista o en el pit lane.
+
+## Instalación
+
+1. Descarga [`Apex Dash.simhubdash`](Apex%20Dash.simhubdash).
+2. Haz doble clic sobre el archivo, o en SimHub ve a **Dash Studio → Import dashboard** y elígelo.
+3. Para verlo en el móvil, abre en su navegador `http://<IP-del-PC>:8888` y elige **Apex Dash**.
+
+## Generar el dashboard
+
+Requisitos: Python 3 y [Pillow](https://pypi.org/project/pillow/) (para dibujar los iconos).
+
+```powershell
+pip install pillow
+```
+
+```powershell
+python generar_apex_dash.py
+```
+
+Esto crea la carpeta `Apex Dash/` (con `.djson`, `.djson.metadata` y `.djson.ressources`) y el paquete `Apex Dash.simhubdash`. Se le puede pasar otra carpeta de salida como argumento, por ejemplo la de dashboards de SimHub:
+
+```powershell
+python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
+```
+
+### Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| [`generar_apex_dash.py`](generar_apex_dash.py) | Script principal: paleta, componentes reutilizables y las pantallas Carrera, Neumáticos y Estrategia. |
+| [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Relative, Clasificación, Vueltas, Sesión). |
+| [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 100 tramos y guarda velocidad, acelerador y freno de la última vuelta y la mejor, para la telemetría del Pitwall. |
+| [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas y motor. |
+
+### Ajustes
+
+- **Resolución:** el diseño se hace sobre 1280×720 y se estira en horizontal hasta `OUT_W` (1600 por defecto, para pantallas 20:9). Cambia `OUT_W` en `generar_apex_dash.py` para otro formato.
+- **Colores:** la paleta está al principio de `generar_apex_dash.py` (`PANEL`, `ACCENT`, `GREEN`, `RED`…).
+- **Fuente:** `Cousine`.
