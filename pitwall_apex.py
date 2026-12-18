@@ -1,11 +1,11 @@
-# Pantalla PITWALL de Apex Dash: pestañas táctiles CLASIFICACION, VUELTAS y SESION.
+# Pantalla PITWALL de Apex Dash: pestañas táctiles CLASIFICACION, VUELTAS, SESION e INGENIERO.
 # Cada pestaña es una pantalla; la barra superior salta entre ellas.
 import generar_apex_dash as g
 from generar_apex_dash import (G, C, P, PANEL, LABEL, WHITE, ACCENT, GREEN, RED, YELLOW,
                                rect, text, label, cell, chart, js, goto_button, flag_frame, laptime_behavior,
                                FUEL, LPL, FUEL_NEEDED, LAPS_LEFT_RACE)
 
-TABS = ["CLASIFICACION", "VUELTAS", "SESION"]
+TABS = ["CLASIFICACION", "VUELTAS", "SESION", "INGENIERO"]
 TOP = 24          # inicio del contenido (las pestanas van en una barra lateral)
 SIDE_W = 150      # ancho de la barra lateral de pestanas (coordenadas de diseno)
 CX0 = 24 + SIDE_W + 12           # el contenido se disena en 24..1256 y se comprime a CX0..1256
@@ -289,7 +289,80 @@ def lap_telemetry(l, t, w, h):
     return it
 
 
-BUILDERS = [tab_standings, tab_laps, tab_session]
+# ---------------- INGENIERO ----------------
+# Lee el analisis 'e' que calcula la grabadora al cerrar cada vuelta (curvas ordenadas por perdida).
+JS_ING = ("const s = $prop('variable.apxrec'); if (!root.e || root.e.k !== s) { let d = null;"
+          " try { d = s ? JSON.parse(s) : null; } catch (x) {} root.e = { k: s, e: d && d.e ? d.e : null }; }"
+          " const e = root.e.e;")
+ING_COLS = [("CURVA", 40, 100, 0), ("PERDIDA", 140, 130, 2), ("V MIN", 280, 150, 2), ("FRENADA", 440, 130, 2),
+            ("GAS", 580, 110, 2), ("ABS", 700, 90, 2), ("TC", 800, 90, 2), ("CONSEJO", 910, 346, 0)]
+ING_ROWS = 9
+
+
+def ijtext(name, l, t, w, h, size, body, **kw):
+    """jtext con el analisis cargado en `e` (color_body debe traer ya su propio prefijo)."""
+    it = jtext(name, l, t, w, h, size, f"{JS_FMT_LAP} {JS_ING} {body}", **kw)
+    it["MinimumRefreshIntervalMS"] = 1000.0
+    return it
+
+
+def tab_engineer():
+    it = []
+    cw, ch = (1232 - 5 * 10) / 6, 96
+    sgn = "function sg(v, d){ return (v > 0 ? '+' : '') + v.toFixed(d); }"
+    pct_col = (lambda v, hi, mid: f"return {v} >= {hi} ? '{RED}' : {v} >= {mid} ? '{YELLOW}' : '{WHITE}';")
+    cells = [
+        ("REFERENCIA", "return e && e.rt ? fl(e.rt) : '-:--.---';", f"return '{PURPLE}';"),
+        ("ULTIMA", "return e ? fl(e.lt) : '-:--.---';", None),
+        ("DELTA", f"{sgn} return e && e.rt ? sg(e.lt - e.rt, 3) : '--';",
+         f"return !e || !e.rt ? '{WHITE}' : e.lt <= e.rt ? '{GREEN}' : '{RED}';"),
+        ("ABS EN FRENADA", "return e ? e.ab + '%' : '--';", "if (!e) return '" + WHITE + "'; " + pct_col("e.ab", 40, 20)),
+        ("TC EN SALIDA", "return e ? e.tc + '%' : '--';", "if (!e) return '" + WHITE + "'; " + pct_col("e.tc", 30, 15)),
+        ("CURVAS", "return e ? String(e.n) : '--';", None),
+    ]
+    for i, (lab, body, col) in enumerate(cells):
+        l = 24 + i * (cw + 10)
+        it += [rect(f"Ing {i} bg", l, TOP, cw, ch), label(f"Ing {i} lbl", l, TOP + 6, cw, lab),
+               ijtext(f"Ing {i}", l, TOP + 36, cw, ch - 42, 34, body, align=1, bold=True,
+                      color_body=f"{JS_FMT_LAP} {JS_ING} {col}" if col else None)]
+    # tabla de curvas (de la que mas tiempo pierde a la que menos)
+    t0 = TOP + ch + 10
+    it.append(rect("Ing tabla bg", 24, t0, 1232, 700 - t0))
+    it += header(ING_COLS, t0 + 4)
+    y0 = t0 + 36
+    rh = (700 - y0 - 6 - (ING_ROWS - 1) * 4) / ING_ROWS
+    for r in range(ING_ROWS):
+        y = y0 + r * (rh + 4)
+        pre = f"{sgn} const c = e && e.c[{r}]; if (!c) return '';"
+        cpre = f"{sgn} const c = e && e.c[{r}]; if (!c) return '{WHITE}';"
+        it.append(rect(f"Ing f{r} bg", 32, y, 1216, rh, bg="#FF0B0E13", radius=6))
+        cells = {
+            "CURVA": (f"{pre} return 'C' + c.k;", None),
+            "PERDIDA": (f"{pre} return c.dt === null ? '--' : sg(c.dt, 2);",
+                        f"{cpre} return c.dt === null ? '{LABEL}' : c.dt > 0.05 ? '{RED}' : c.dt < -0.05 ? '{GREEN}' : '{WHITE}';"),
+            "V MIN": (f"{pre} return c.vr === null ? c.vl + '' : c.vl + ' ' + sg(c.vl - c.vr, 0);",
+                      f"{cpre} return c.vr === null ? '{WHITE}' : c.vl - c.vr <= -2 ? '{RED}' : c.vl - c.vr >= 2 ? '{GREEN}' : '{WHITE}';"),
+            "FRENADA": (f"{pre} return c.bd === null ? '--' : sg(c.bd, 0) + 'm';", None),
+            "GAS": (f"{pre} return c.td === null ? '--' : sg(c.td, 0) + 'm';",
+                    f"{cpre} return c.td !== null && c.td >= 10 ? '{RED}' : '{WHITE}';"),
+            "ABS": (f"{pre} return c.ab + '%';", f"{cpre} " + pct_col("c.ab", 40, 20)),
+            "TC": (f"{pre} return c.tc + '%';", f"{cpre} " + pct_col("c.tc", 30, 15)),
+            "CONSEJO": (f"{pre} return c.m;",
+                        f"{cpre} return c.m === 'OK' || c.m.startsWith('Ganas') ? '{GREEN}' : '{YELLOW}';"),
+        }
+        for n, l, w, a in ING_COLS:
+            body, col = cells[n]
+            it.append(ijtext(f"Ing f{r} {n}", l, y, w, rh, 18 if n == "CONSEJO" else 24, body, align=a,
+                             bold=n in ("CURVA", "PERDIDA"), color=ACCENT if n == "CURVA" else WHITE,
+                             color_body=f"{JS_FMT_LAP} {JS_ING} {col}" if col else None))
+    vac = text("Ing vacio", 24, t0, 1232, 700 - t0, 22, color=LABEL, bg=PANEL,
+               static="Completa una vuelta para el analisis (dos para comparar con tu referencia)")
+    vac["Bindings"] = {"Visible": js(f"{JS_ING} return !e;")}
+    it.append(vac)
+    return it
+
+
+BUILDERS = [tab_standings, tab_laps, tab_session, tab_engineer]
 
 
 def pitwall_screens(screen_fn, sids):
