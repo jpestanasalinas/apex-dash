@@ -29,14 +29,13 @@ La pantalla principal durante la conducción.
 
 ### Pitwall
 
-Pantalla con pestañas táctiles en la barra lateral.
+Pantalla con tres pestañas táctiles en la barra lateral. Al llegar desde la rotación se abre en **Clasificación**; las otras dos se abren tocando su botón. El relative de los coches que tienes cerca está en el panel izquierdo de Carrera.
 
-| Relative | Vueltas | Sesión |
-|---|---|---|
-| ![Pitwall - Relative](docs/img/pitwall.png) | ![Pitwall - Vueltas](docs/img/pitwall-vueltas.png) | ![Pitwall - Sesión](docs/img/pitwall-sesion.png) |
+| Vueltas | Sesión |
+|---|---|
+| ![Pitwall - Vueltas](docs/img/pitwall-vueltas.png) | ![Pitwall - Sesión](docs/img/pitwall-sesion.png) |
 
-- **Relative:** posición, clase, dorsal, piloto, licencia/iRating, última, mejor y gap de los coches que tienes cerca.
-- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con el gap al líder.
+- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, piloto, licencia/iRating, última y mejor vuelta y gap al líder.
 - **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
 - **Sesión:** circuito, tipo de sesión, tiempo restante, posición, temperaturas de pista y aire, mejores vueltas y resumen de combustible.
 
@@ -81,7 +80,7 @@ python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
 | Archivo | Qué hace |
 |---|---|
 | [`generar_apex_dash.py`](generar_apex_dash.py) | Script principal: paleta, componentes reutilizables y las pantallas Carrera, Neumáticos y Estrategia. |
-| [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Relative, Clasificación, Vueltas, Sesión). |
+| [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Clasificación, Vueltas, Sesión). |
 | [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 100 tramos y guarda velocidad, acelerador y freno de la última vuelta y la mejor, para la telemetría del Pitwall. |
 | [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas y motor. |
 

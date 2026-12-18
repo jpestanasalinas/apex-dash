@@ -549,7 +549,7 @@ def build(outdir):
                            sid=sids[v], ingame=(v == 0)) for v in range(len(sids))]
     import pitwall_apex
     pit = pitwall_apex.pitwall_screens(screen, [gid() for _ in pitwall_apex.TABS])
-    # rotacion normal: Carrera, Pitwall, Neumaticos, Estrategia (el pitwall sustituye a Relativos)
+    # rotacion normal: Carrera, Pitwall (Clasificacion), Neumaticos, Estrategia
     screens = ([race_screens[0], pit[0], screen("Neumaticos", tyres(), 2), screen("Estrategia", strategy(), 3)]
                + race_screens[1:] + pit[1:])
     dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,

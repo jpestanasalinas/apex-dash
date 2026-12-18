@@ -1,11 +1,11 @@
-# Pantalla PITWALL de Apex Dash: pestañas táctiles RELATIVE, CLASIFICACION, VUELTAS y SESION.
+# Pantalla PITWALL de Apex Dash: pestañas táctiles CLASIFICACION, VUELTAS y SESION.
 # Cada pestaña es una pantalla; la barra superior salta entre ellas.
 import generar_apex_dash as g
 from generar_apex_dash import (G, C, P, PANEL, LABEL, WHITE, ACCENT, GREEN, RED, YELLOW,
                                rect, text, label, cell, chart, js, goto_button, flag_frame, laptime_behavior,
                                FUEL, LPL, FUEL_NEEDED, LAPS_LEFT_RACE)
 
-TABS = ["RELATIVE", "CLASIFICACION", "VUELTAS", "SESION"]
+TABS = ["CLASIFICACION", "VUELTAS", "SESION"]
 TOP = 24          # inicio del contenido (las pestanas van en una barra lateral)
 SIDE_W = 150      # ancho de la barra lateral de pestanas (coordenadas de diseno)
 CX0 = 24 + SIDE_W + 12           # el contenido se disena en 24..1256 y se comprime a CX0..1256
@@ -40,7 +40,7 @@ def jrect(name, l, t, w, h, bg_body, radius=4, bg=PANEL):
 
 
 def tab_bar(active, sids):
-    """Barra lateral izquierda: 4 botones grandes, lejos del borde superior (alli sale la barra del visor)."""
+    """Barra lateral izquierda: un boton grande por pestana, lejos del borde superior (alli sale la barra del visor)."""
     it = [text("Pitwall titulo", 24, 24, SIDE_W, 40, 22, static="PITWALL", color=ACCENT, bold=True)]
     y0, gap = 72, 10
     bh = (700 - y0 - (len(TABS) - 1) * gap) / len(TABS)
@@ -65,11 +65,7 @@ def squeeze(items):
     return items
 
 
-# ---------------- RELATIVE ----------------
-REL_COLS = [("POS", 40, 70, 0), ("CL", 110, 70, 0), ("#", 180, 80, 0), ("PILOTO", 260, 380, 0),
-            ("LIC / iR", 640, 170, 0), ("ULTIMA", 810, 150, 2), ("MEJOR", 960, 150, 2), ("GAP", 1110, 146, 2)]
-
-
+# ---------------- FILAS DE PILOTO (comunes) ----------------
 def header(cols, t):
     return [label(f"Cab {n}", l, t, w, n, align=a) for n, l, w, a in cols]
 
@@ -111,29 +107,6 @@ def driver_row(prefix, i, y, rh, pos_js, is_me_js, gap_js, cols, show_class=True
             color_body = f"{pre} return me ? '{ACCENT}' : '{WHITE}';"
         it.append(jtext(f"{prefix} {i} {n}", l, y, w, rh, 24, cells[n], align=a,
                         bold=n in ("POS", "GAP", "PILOTO"), color_body=color_body))
-    return it
-
-
-def tab_relative():
-    it = header(REL_COLS, TOP)
-    offs = list(range(5, -6, -1))       # SimHub: +k = k coches delante, -k = detras. Arriba los de delante
-    rh = (700 - (TOP + 32) - (len(offs) - 1) * 4) / len(offs)
-    for i, k in enumerate(offs):
-        y = TOP + 32 + i * (rh + 4)
-        if k == 0:
-            pos, me = "getplayerleaderboardposition()", "true"
-            gap = "return '';"
-        else:
-            pos, me = f"getopponentleaderboardposition_aheadbehind({k})", "false"
-            # delante: '-x.x' (rojo), detras: '+x.x' (verde). Si el juego no da el gap en tiempo,
-            # se estima con la distancia en pista y tu velocidad; parado se muestra en metros.
-            gap = ("const dist = num(driverrelativedistancetoplayer(p)); let v = num(driverrelativegaptoplayer(p));"
-                   f" const ahead = {'true' if k > 0 else 'false'}; const sg = ahead ? '-' : '+';"
-                   f" if (v === null || v === 0) {{ const spd = num($prop('{G}SpeedKmh')) || 0;"
-                   " if (dist === null) return ''; if (spd > 20) v = Math.abs(dist) / (spd / 3.6);"
-                   " else return sg + Math.round(Math.abs(dist)) + 'm'; }"
-                   " return sg + Math.abs(v).toFixed(1);")
-        it += driver_row("Rel", i, y, rh, pos, me, gap, REL_COLS)
     return it
 
 
@@ -316,11 +289,11 @@ def lap_telemetry(l, t, w, h):
     return it
 
 
-BUILDERS = [tab_relative, tab_standings, tab_laps, tab_session]
+BUILDERS = [tab_standings, tab_laps, tab_session]
 
 
 def pitwall_screens(screen_fn, sids):
-    """Devuelve las 4 pantallas del pitwall; la primera es la que entra en la rotacion normal."""
+    """Devuelve las pantallas del pitwall (una por pestana); la primera es la que entra en la rotacion normal."""
     out = []
     for i, name in enumerate(TABS):
         items = flag_frame() + squeeze(BUILDERS[i]()) + tab_bar(i, sids)
