@@ -306,7 +306,8 @@ def lap_color_js(slot, ahead):
 def live_pos_js(slot):
     """Posicion en vivo de un coche del relative (slot None = el jugador).
     La oficial del juego (en iRacing) solo cambia al cruzar meta; en carrera se cuenta cuantos
-    coches llevan mas distancia (vuelta + fraccion). Fuera de carrera o sin datos, la oficial."""
+    coches llevan mas distancia (vuelta + fraccion). Fuera de carrera o sin datos, la oficial.
+    En multiclase (mas de una clase en pista) la posicion es la de su clase."""
     if slot is None:
         off = f"$prop('{G}Position')"
         find = "const me = getplayerleaderboardposition();"
@@ -317,14 +318,19 @@ def live_pos_js(slot):
                 f" const num = String($prop('{s_}_CarNumber') || ''); let me = -1;"
                 f" for (let p = 1; p <= tot + 1; p++) {{ if (driveravailable(p) && String(drivername(p) || '') === nm"
                 f" && String(drivercarnumber(p) || '') === num) {{ me = p; break; }} }}")
-    return (f"function fb(){{ const v = parseInt({off}) || 0; return v > 0 ? 'P' + v : ''; }}"
+    return (f"const tot = parseInt($prop('{G}OpponentsCount')) || 0;"
+            f" const cls = p => String((typeof drivercarclass === 'function' ? drivercarclass(p) : '') || drivercarclasscolor(p) || '');"
+            f" {find}"
+            f" const mc = me > 0 ? cls(me) : ''; let multi = false;"
+            f" for (let p = 1; p <= tot + 1 && me > 0; p++) {{ if (driveravailable(p) && cls(p) !== mc) {{ multi = true; break; }} }}"
+            f" function fb(){{ const c = multi ? parseInt(driverclassposition(me)) || 0 : 0;"
+            f" const v = c > 0 ? c : (multi ? 0 : parseInt({off}) || 0); return v > 0 ? 'P' + v : ''; }}"
             f" const st = String($prop('{G}SessionTypeName') || '').toLowerCase();"
-            f" if (st.indexOf('race') < 0) return fb();"
-            f" const tot = parseInt($prop('{G}OpponentsCount')) || 0;"
-            f" {find} if (!(me > 0)) return fb();"
+            f" if (st.indexOf('race') < 0 || !(me > 0)) return fb();"
             f" const pr = p => {{ const v = parseFloat(drivercurrentlaphighprecision(p)); return isNaN(v) ? null : v; }};"
             f" const mine = pr(me); if (mine === null || mine < 1) return fb();"
             f" let pos = 1; for (let p = 1; p <= tot + 1; p++) {{ if (p === me || !driveravailable(p)) continue;"
+            f" if (multi && cls(p) !== mc) continue;"
             f" const v = pr(p); if (v !== null && v > mine) pos++; }}"
             f" return 'P' + pos;")
 
