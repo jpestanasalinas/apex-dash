@@ -352,6 +352,71 @@ def incident_block(l, t, w, h):
     return it + [val, lim_t]
 
 
+# ---------- estimaciones de iRating y Safety Rating (iRacing) ----------
+# iRating: formula reconstruida por la comunidad (tipo Elo, BR = 1600/ln2), por clase,
+# solo en carrera y con los pilotos que tienen iRating. Devuelve el cambio estimado o null.
+JS_IR_DELTA = (
+    "function ird(){ const st = String($prop('" + G + "SessionTypeName') || '').toLowerCase();"
+    " if (st.indexOf('race') < 0) return null;"
+    " const me = getplayerleaderboardposition(); if (!(me > 0)) return null;"
+    " const tot = parseInt($prop('" + G + "OpponentsCount')) || 0;"
+    " const cls = p => String((typeof drivercarclass === 'function' ? drivercarclass(p) : '') || drivercarclasscolor(p) || '');"
+    " const mc = cls(me); const rs = []; let mr = null, pos = 0;"
+    " for (let p = 1; p <= tot + 1; p++) { if (!driveravailable(p) || cls(p) !== mc) continue;"
+    " const r = parseFloat(driveriracingirating(p)); if (!(r > 0)) continue;"
+    " rs.push(r); if (p <= me) pos++; if (p === me) mr = r; }"
+    " const N = rs.length; if (N < 2 || mr === null) return null;"
+    " const BR = 1600 / Math.LN2, q = x => 1 - Math.exp(-x / BR), e = x => Math.exp(-x / BR); let E = -0.5;"
+    " for (const r of rs) { const a = q(mr) * e(r); E += a / (a + q(r) * e(mr)); }"
+    " return (N - pos - E) * 200 / N; }"
+)
+
+# Safety Rating: solo tendencia. iRacing no publica la formula; se estima con curvas por incidente (CPI).
+# SimHub no da las curvas de cada circuito: se aproximan por la longitud de pista.
+CURVAS_POR_KM = 2.7
+# CPI aproximado a partir del cual el SR sube, segun la licencia actual (heuristico, ajustable)
+SR_CPI_OBJETIVO = {"R": 15, "D": 20, "C": 30, "B": 40, "A": 60, "P": 60}
+JS_SR_TREND = (
+    "function srt(){ function n(v){ const x = parseFloat(v); return isNaN(x) ? null : x; }"
+    " const inc = [n($prop('DataCorePlugin.GameRawData.SessionData.DriverInfo.DriverIncidentCount')),"
+    " n($prop('DataCorePlugin.GameRawData.IncidentPoints'))].find(x => x !== null);"
+    " if (inc === undefined) return null;"
+    " const len = n($prop('" + G + "TrackLength')) || 0;"
+    " const pct = Math.min(1, Math.max(0, n($prop('" + G + "TrackPositionPercent')) || 0));"
+    " const laps = (n($prop('" + G + "CompletedLaps')) || 0) + pct; if (laps < 0.3 || len <= 0) return null;"
+    f" const curvas = laps * Math.max(4, Math.round(len / 1000 * {CURVAS_POR_KM}));"
+    " const me = getplayerleaderboardposition();"
+    " const lic = String((me > 0 ? driverlicencestring(me) : '') || '').trim().charAt(0).toUpperCase();"
+    f" const obj = ({json.dumps(SR_CPI_OBJETIVO)})[lic] || 40;"
+    " if (inc <= 0) return {t: 1, txt: '\\u25B2 0x'}; const cpi = curvas / inc;"
+    " const t = cpi >= obj * 1.15 ? 1 : cpi <= obj * 0.85 ? -1 : 0;"
+    " return {t: t, txt: (t > 0 ? '\\u25B2 ' : t < 0 ? '\\u25BC ' : '= ') + Math.round(cpi)}; }"
+)
+
+
+def rating_cells(l, t, w, h, gap):
+    """Dos celdas: cambio estimado de iRating y tendencia de Safety Rating (CPI)."""
+    it = []
+    ir = [rect("iR bg", l, t, w, h), label("iR lbl", l, t + 6, w, "iR EST.")]
+    v = text("iR", l, t + 36, w, 66, 36, bold=True)
+    v["Bindings"] = {
+        "Text": js(f"{JS_IR_DELTA} const d = ird(); if (d === null) return '--';"
+                   " const r = Math.round(d); return (r > 0 ? '+' : '') + r;"),
+        "TextColor": js(f"{JS_IR_DELTA} const d = ird(); if (d === null) return '{LABEL}';"
+                        f" return d >= 0.5 ? '{GREEN}' : d <= -0.5 ? '{RED}' : '{WHITE}';"),
+    }
+    it += ir + [v]
+    l2 = l + w + gap
+    it += [rect("SR bg", l2, t, w, h), label("SR lbl", l2, t + 6, w, "SR (CPI)")]
+    v = text("SR", l2, t + 36, w, 66, 36, bold=True)
+    v["Bindings"] = {
+        "Text": js(f"{JS_SR_TREND} const s = srt(); return s ? s.txt : '--';"),
+        "TextColor": js(f"{JS_SR_TREND} const s = srt(); if (!s) return '{LABEL}';"
+                        f" return s.t > 0 ? '{GREEN}' : s.t < 0 ? '{RED}' : '{YELLOW}';"),
+    }
+    return it + [v]
+
+
 # ---------- PANTALLA 1: CARRERA ----------
 TOP_ROW = 84  # alto real de la fila superior de Carrera (antes ~117)
 
@@ -408,13 +473,8 @@ def race(view=0, next_sid=None):
         ("VUELTA", 130, f"format(isnull([{G}CurrentLap],0),'0') + if(isnull([{G}TotalLaps],0) > 0, "
                         f"'/' + format([{G}TotalLaps],'0'), '')", None),
     ])
-    # ultima y mejor, lado a lado
-    for i, (lab, beh, col) in enumerate([("ULTIMA", "LastLapTime", WHITE), ("MEJOR", "SessionBestTime", "#FFD500F9")]):
-        l = 836 + i * 215
-        it.append(rect(f"{lab} bg", l, 184, 205, 110))
-        it.append(label(f"{lab} lbl", l, 190, 205, lab))
-        it.append(text(lab.title(), l, 220, 205, 66, 36, bold=True, static="-:--.---", color=col,
-                       behavior=laptime_behavior(beh)))
+    # iRating estimado y tendencia de Safety Rating, lado a lado
+    it += rating_cells(836, 184, 205, 110, 10)
     it += pedal_traces(836, 304, 420, 266)
     # fila inferior izquierda: TC, ABS, BB, MAP
     aids = [("TC", "TCLevel", "0"), ("ABS", "ABSLevel", "0"), ("BB", "BrakeBias", "0.0"), ("MAP", "EngineMap", "0")]

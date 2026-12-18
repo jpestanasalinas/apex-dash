@@ -22,7 +22,7 @@ La pantalla principal durante la conducción.
   1. Gap con el coche de delante y el de detrás.
   2. Relative compacto de ±3 coches, con el color de su clase.
   3. Tiempos: predicha, última y mejor.
-- **Derecha:** última y mejor vuelta y una gráfica en vivo de acelerador (verde) y freno (rojo).
+- **Derecha:** cambio estimado de iRating en carrera (por clase, con la fórmula tipo Elo que ha reconstruido la comunidad), tendencia orientativa del Safety Rating según las curvas por incidente (▲ sube, = se mantiene, ▼ baja) y una gráfica en vivo de acelerador (verde) y freno (rojo).
 - **Fila inferior:** TC, ABS, reparto de frenada y mapa motor (TC y ABS se iluminan cuando actúan); combustible, consumo medio y vueltas restantes.
 - **Marco de bandera:** el borde de la pantalla toma el color de la bandera activa (verde, amarilla, azul, blanca, negra, a cuadros).
 - Aviso parpadeante de **PIT LIMITER**.
