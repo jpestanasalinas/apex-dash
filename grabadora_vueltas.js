@@ -3,14 +3,18 @@
 // tiempo de paso y cuanto actuan ABS y TC. Al cerrar cada vuelta:
 //  - reduce la ultima y la mejor a N tramos para los graficos de telemetria (l, b);
 //  - hace el analisis de ingeniero (e): detecta las curvas y compara la ultima vuelta con la
-//    mejor anterior curva a curva (tiempo, paso por curva, punto de frenada, gas, ABS y TC).
-// Devuelve un JSON {l, b, lt, bt, e}.
+//    referencia curva a curva (tiempo, paso por curva, punto de frenada, gas, ABS y TC).
+// El tiempo de cada vuelta se cronometra aqui (cruce de meta interpolado), asi que tambien se analizan
+// las vueltas que el juego invalida y deja sin tiempo. Una vuelta es NO VALIDA si el juego no le da
+// tiempo oficial o si sumas incidentes en ella. La referencia es la mejor vuelta valida; si aun no
+// hay ninguna, la mejor no valida.
+// Devuelve un JSON {l, b, lt, bt, lv, bv, e}.
 const N = 100;        // tramos de los graficos
 const M = 400;        // tramos del analisis (M multiplo de N)
 const R = M / N;
 const G = 'DataCorePlugin.GameData.';
 function secs(v) {
-  if (v === null || v === undefined) return 0;
+  if (v === null || v === undefined || String(v).trim().startsWith('-')) return 0;
   const m = String(v).match(/(\d+):(\d+):(\d+(?:\.\d+)?)/);
   return m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : (parseFloat(v) || 0);
 }
@@ -20,6 +24,12 @@ function blank() {
            t0: Date.now() };
 }
 function on(v) { return v === true || +v > 0; }
+function num(v) { const x = parseFloat(v); return isNaN(x) ? null : x; }
+function incidents() {
+  return [num($prop('DataCorePlugin.GameRawData.Telemetry.PlayerCarMyIncidentCount')),
+          num($prop('DataCorePlugin.GameRawData.SessionData.DriverInfo.DriverIncidentCount')),
+          num($prop('DataCorePlugin.GameRawData.IncidentPoints'))].find(x => x !== null);
+}
 
 // ---- cierre de vuelta: rellena huecos y normaliza ----
 function fillGaps(v) {
@@ -134,7 +144,7 @@ function advice(dt, x, ref, dv, bd, td) {
   if (td !== null && td >= 10) return 'Aceleras ' + Math.round(td) + ' m tarde';
   return 'Salida mas lenta';
 }
-function analyze(L, lt, ref, rt) {
+function analyze(L, lt, ref, rt, lv, why, rv) {
   const cs = findCorners((ref || L).s);
   const mpb = lapLength(ref || L) / M;
   let ab = 0, nb = 0, tc = 0, nt = 0;
@@ -154,43 +164,52 @@ function analyze(L, lt, ref, rt) {
              m: advice(dt, x, ref, dv, bd, td) };
   });
   out.sort((p, q) => ref ? (q.dt - p.dt) : (q.ab + q.tc - p.ab - p.tc) || (p.k - q.k));
-  return { lt: lt, rt: ref ? rt : 0, n: cs.length, ab: nb ? Math.round(ab / nb * 100) : 0,
+  return { lt: lt, rt: ref ? rt : 0, lv: lv, why: why, rv: ref ? rv : true, n: cs.length, ab: nb ? Math.round(ab / nb * 100) : 0,
            tc: nt ? Math.round(tc / nt * 100) : 0, c: out };
 }
 
 // ---- estado ----
-if (!root.r) root.r = { lap: null, cur: null, last: null, best: null, bestF: null, lastT: 0, bestT: 0, eng: null,
-                        out: '', pend: null };
+if (!root.r) root.r = { lap: null, cur: null, pv: null, pend: null, out: '', eng: null, last: null, lastT: 0,
+                        lastV: true, bv: null, bi: null };   // bv / bi: mejor vuelta valida / no valida {T, F, ch}
 const r = root.r;
 let pct = $prop(G + 'TrackPositionPercent');
 const lap = $prop(G + 'CompletedLaps');
 if (pct === null || pct === undefined || lap === null || lap === undefined) return r.out;
 pct = +pct;
 if (pct > 1.0001) pct = pct / 100;
+const now = Date.now();
 
-// vuelta pendiente: esperamos a que el juego actualice el tiempo de la ultima vuelta
+// vuelta pendiente: esperamos (hasta 3 s) a que el juego publique el tiempo oficial de la vuelta
 if (r.pend) {
-  const lt = secs($prop(G + 'LastLapTime'));
-  if (lt !== r.pend.prevLT || Date.now() - r.pend.since > 3000) {
-    const c = r.pend.data;
-    r.last = chartData(c); r.lastT = lt;
-    if (lt > 0) {
+  const p = r.pend, lt = secs($prop(G + 'LastLapTime'));
+  const official = lt > 0 && (lt !== p.prevLT || Math.abs(lt - p.own) < 0.05);
+  if ((lt > 0 && lt !== p.prevLT) || now - p.since > 3000) {
+    const T = official ? lt : p.own;
+    const inc = incidents(), dInc = (inc !== undefined && p.inc0 !== undefined) ? inc - p.inc0 : 0;
+    const why = !official ? 'SIN TIEMPO' : dInc > 0 ? '+' + dInc + 'x' : '';
+    const ch = chartData(p.data);
+    r.last = ch; r.lastT = T; r.lastV = !why;
+    if (T > 0) {
       try {
-        const F = finish(c, lt);
-        r.eng = analyze(F, lt, r.bestF, r.bestT);
-        if (!(r.bestT > 0) || lt <= r.bestT) { r.best = r.last; r.bestT = lt; r.bestF = F; }
+        const F = finish(p.data, T);
+        const ref = r.bv || r.bi;
+        r.eng = analyze(F, T, ref ? ref.F : null, ref ? ref.T : 0, !why, why, !!r.bv);
+        const slot = why ? 'bi' : 'bv';
+        if (!r[slot] || T <= r[slot].T) r[slot] = { T: T, F: F, ch: ch };
       } catch (e) { r.eng = null; }
     }
-    r.out = JSON.stringify({ l: r.last, b: r.best, lt: r.lastT, bt: r.bestT, e: r.eng });
+    const b = r.bv || r.bi;
+    r.out = JSON.stringify({ l: r.last, b: b ? b.ch : null, lt: r.lastT, bt: b ? b.T : 0, lv: r.lastV,
+                             bv: !!r.bv, e: r.eng });
     r.pend = null;
   }
 }
 
 if (r.cur === null || lap < r.lap) {          // inicio o sesion nueva
   if (r.cur !== null && lap < r.lap) {
-    r.last = null; r.best = null; r.bestF = null; r.lastT = 0; r.bestT = 0; r.eng = null; r.out = ''; r.pend = null;
+    r.last = null; r.lastT = 0; r.lastV = true; r.bv = null; r.bi = null; r.eng = null; r.out = ''; r.pend = null;
   }
-  r.cur = blank(); r.lap = lap;
+  r.cur = blank(); r.lap = lap; r.cur.inc0 = incidents();
 }
 if (lap !== r.lap) {
   // solo vueltas completas: al menos el 90 % de los tramos de los graficos con dato
@@ -198,20 +217,24 @@ if (lap !== r.lap) {
   for (let j = 0; j < N; j++) {
     for (let q = j * R; q < (j + 1) * R; q++) if (r.cur.s[q] >= 0) { filled++; break; }
   }
-  if (lap === r.lap + 1 && filled >= N * 0.9) {
-    r.pend = { data: r.cur, prevLT: secs($prop(G + 'LastLapTime')), since: Date.now() };
+  if (lap === r.lap + 1 && filled >= N * 0.9 && r.pv) {
+    // cruce de meta interpolado entre la ultima lectura de la vuelta y la primera de la nueva
+    const pv = r.pv, rest = Math.max(0, 1 - pv.pct), into = pct < 0.05 ? pct : 0;
+    const own = pv.t + (rest + into > 0 ? rest / (rest + into) : 1) * (now - pv.wall) / 1000;
+    r.pend = { data: r.cur, own: own, inc0: r.cur.inc0, prevLT: secs($prop(G + 'LastLapTime')), since: now };
   }
-  r.cur = blank(); r.lap = lap;
+  r.cur = blank(); r.lap = lap; r.cur.inc0 = incidents();
 }
 const i = Math.max(0, Math.min(M - 1, Math.floor(pct * M)));
 const c = r.cur;
 c.s[i] = Math.round(+($prop(G + 'SpeedKmh') || 0));
 c.t[i] = Math.round(+($prop(G + 'Throttle') || 0));
 c.b[i] = Math.round(+($prop(G + 'Brake') || 0));
-if (c.tm[i] < 0) {
-  const clt = secs($prop(G + 'CurrentLapTime'));
-  c.tm[i] = clt > 0 ? clt : (Date.now() - c.t0) / 1000;
-}
+const clt = secs($prop(G + 'CurrentLapTime'));
+const ct = clt > 0 ? clt : (now - c.t0) / 1000;
+if (c.tm[i] < 0) c.tm[i] = ct;
+// la primera lectura de una vuelta puede traer aun el cronometro de la anterior: no sirve para el cruce
+r.pv = (ct > 5 && pct < 0.05) ? null : { pct: pct, t: ct, wall: now };
 c.n[i]++;
 if (on($prop(G + 'ABSActive'))) c.a[i]++;
 if (on($prop(G + 'TCActive'))) c.c[i]++;

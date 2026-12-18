@@ -320,9 +320,20 @@ def tab_engineer():
         ("TC EN SALIDA", "return e ? e.tc + '%' : '--';", "if (!e) return '" + WHITE + "'; " + pct_col("e.tc", 30, 15)),
         ("CURVAS", "return e ? String(e.n) : '--';", None),
     ]
+    dyn = {
+        "REFERENCIA": ("return e && e.rt && !e.rv ? 'REF. NO VALIDA' : 'REFERENCIA';",
+                       f"return e && e.rt && !e.rv ? '{YELLOW}' : '{LABEL}';"),
+        "ULTIMA": ("return e && !e.lv ? 'NO VALIDA' + (e.why && e.why !== 'SIN TIEMPO' ? ' ' + e.why : '') : 'ULTIMA';",
+                   f"return e && !e.lv ? '{RED}' : '{LABEL}';"),
+    }
     for i, (lab, body, col) in enumerate(cells):
         l = 24 + i * (cw + 10)
-        it += [rect(f"Ing {i} bg", l, TOP, cw, ch), label(f"Ing {i} lbl", l, TOP + 6, cw, lab),
+        lbl = label(f"Ing {i} lbl", l, TOP + 6, cw, lab)
+        if lab in dyn:     # etiqueta que avisa si la vuelta no es valida
+            txt, col_l = dyn[lab]
+            lbl = ijtext(f"Ing {i} lbl", l, TOP + 6, cw, 30, 20 if lab == "REFERENCIA" else 18, txt, align=1,
+                         color=LABEL, color_body=f"{JS_FMT_LAP} {JS_ING} {col_l}")
+        it += [rect(f"Ing {i} bg", l, TOP, cw, ch), lbl,
                ijtext(f"Ing {i}", l, TOP + 36, cw, ch - 42, 34, body, align=1, bold=True,
                       color_body=f"{JS_FMT_LAP} {JS_ING} {col}" if col else None)]
     # tabla de curvas (de la que mas tiempo pierde a la que menos)
