@@ -1,0 +1,28 @@
+{
+  "Category": null,
+  "Title": "Apex Dash",
+  "Description": "Dashboard propio para iRacing y AC EVO",
+  "Author": null,
+  "ScreenCount": 9.0,
+  "InGameScreensIndexs": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "IdleScreensIndexs": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "MainPreviewIndex": 0,
+  "IsOverlay": false,
+  "ShowInTaskBar": true,
+  "Width": 1600.0,
+  "Height": 720.0,
+  "OverlaySizeWarning": true,
+  "MetadataVersion": 2.0,
+  "EnableOnDashboardMessaging": true,
+  "PitScreensIndexs": []
+}

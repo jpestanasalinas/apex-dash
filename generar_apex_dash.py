@@ -1,0 +1,591 @@
+# Genera "Apex Dash", un dashboard propio para SimHub (1280x720, horizontal)
+# 4 pantallas: Carrera, Neumaticos, Estrategia, Relativos.
+import json, uuid, os, sys, zipfile
+
+NAME = "Apex Dash"
+W, H = 1280, 720          # coordenadas de diseno
+OUT_W = 1600              # ancho real: Redmi Note 11 Pro (2400x1080, 20:9) -> 1600x720
+SX = OUT_W / W            # todo se estira en horizontal; alturas y tamanos de letra no cambian
+FONT = "Cousine"
+
+# Paleta propia
+BG = "#FF000000"
+PANEL = "#FF12161C"
+LABEL = "#FF7C8794"
+WHITE = "#FFFFFFFF"
+ACCENT = "#FF00B8D4"
+GREEN = "#FF00E676"
+RED = "#FFFF1744"
+YELLOW = "#FFFFD600"
+
+G = "DataCorePlugin.GameData."
+C = "DataCorePlugin.Computed."
+P = "PersistantTrackerPlugin."
+
+
+def gid():
+    return str(uuid.uuid4())
+
+
+def f(expr):
+    return {"Formula": {"Expression": expr}, "Mode": 2}
+
+
+def base(typ, name, l, t, w, h, bg="#00FFFFFF", radius=0, visible=None, opacity=None, bindings=None):
+    it = {
+        "$type": f"SimHub.Plugins.OutputPlugins.GraphicalDash.Models.{typ}, SimHub.Plugins",
+        "BackgroundColor": bg,
+        "BorderStyle": ({"RadiusTopLeft": radius, "RadiusTopRight": radius,
+                         "RadiusBottomLeft": radius, "RadiusBottomRight": radius} if radius else {}),
+        "Height": float(h), "Left": float(l) * SX, "Top": float(t), "Width": float(w) * SX,
+        "Visible": True, "Id": gid(), "Name": name,
+    }
+    b = dict(bindings or {})
+    if visible:
+        b["Visible"] = f(visible)
+    if opacity:
+        b["Opacity"] = f(opacity)
+    if b:
+        it["Bindings"] = b
+    return it
+
+
+def rect(name, l, t, w, h, bg=PANEL, radius=8, bg_expr=None, **kw):
+    it = base("RectangleItem", name, l, t, w, h, bg=bg, radius=radius, **kw)
+    it["IsRectangleItem"] = True
+    if bg_expr:
+        it.setdefault("Bindings", {})["BackgroundColor"] = f(bg_expr)
+    return it
+
+
+def text(name, l, t, w, h, size, static="", expr=None, color=WHITE, color_expr=None,
+         align=1, bold=False, bg="#00FFFFFF", bg_expr=None, behavior=None, **kw):
+    b = {}
+    if expr:
+        b["Text"] = f(expr)
+    if color_expr:
+        b["TextColor"] = f(color_expr)
+    if bg_expr:
+        b["BackgroundColor"] = f(bg_expr)
+    it = base("TextItem", name, l, t, w, h, bg=bg, bindings=b, **kw)
+    it.update({
+        "IsTextItem": True, "Font": FONT, "FontWeight": "Bold" if bold else "Normal",
+        "FontStyle": "Normal", "FontSize": float(size), "Text": static, "TextColor": color,
+        "HorizontalAlignment": align, "VerticalAlignment": 1, "TextPadding": {},
+    })
+    if behavior:
+        it["Behavior"] = behavior
+    return it
+
+
+def label(name, l, t, w, txt, align=1):
+    return text(name, l, t, w, 30, 20, static=txt, color=LABEL, align=align)
+
+
+def laptime_behavior(kind):
+    return {
+        "$type": f"SimHub.Plugins.OutputPlugins.GraphicalDash.Behaviors.TimespanText.Imp.{kind}, SimHub.Plugins",
+        "Settings": {"AlwaysAppendSign": False, "SecondsDecimals": 3, "ForceMinutes": True,
+                     "TimeFormat": 1, "AllowSecondsDecimals": True, "IsSectorBehavior": False},
+    }
+
+
+# ---------- formulas comunes ----------
+RPM_PCT = f"isnull([{G}CarSettings_CurrentDisplayedRPMPercent],0)"
+REDLINE = f"isnull([{G}CarSettings_RPMRedLineReached],0) = 1"
+DELTA = f"isnull([{P}SessionBestLiveDeltaSeconds],0)"
+LAST_S = f"timespantoseconds(isnull([{G}LastLapTime],'00:00:00'))"
+LAPS_LEFT_RACE = (f"if(isnull([{G}TotalLaps],0) > 0, [{G}TotalLaps] - isnull([{G}CompletedLaps],0), "
+                  f"if({LAST_S} > 0, timespantoseconds(isnull([{G}SessionTimeLeft],'00:00:00')) / {LAST_S} + 1, 0))")
+LPL = f"isnull([{C}Fuel_LitersPerLap],0)"
+FUEL = f"isnull([{G}Fuel],0)"
+FUEL_NEEDED = f"({LAPS_LEFT_RACE} + 1) * {LPL} - {FUEL}"  # +1 vuelta de margen
+
+
+def flag_color():
+    return (f"if(isnull([{G}Flag_Checkered],0) = 1, '#FFBDBDBD', "
+            f"if(isnull([{G}Flag_Black],0) = 1, '#FFFFFFFF', "
+            f"if(isnull([{G}Flag_Yellow],0) = 1, '{YELLOW}', "
+            f"if(isnull([{G}Flag_Blue],0) = 1, '#FF2979FF', "
+            f"if(isnull([{G}Flag_White],0) = 1, '#FFE0E0E0', "
+            f"if(isnull([{G}Flag_Green],0) = 1, '{GREEN}', '#00000000'))))))")
+
+
+def flag_frame():
+    c, t = flag_color(), 8
+    return [rect("Flag top", 0, 0, W, t, radius=0, bg_expr=c),
+            rect("Flag bottom", 0, H - t, W, t, radius=0, bg_expr=c),
+            rect("Flag left", 0, 0, t, H, radius=0, bg_expr=c),
+            rect("Flag right", W - t, 0, t, H, radius=0, bg_expr=c)]
+
+
+def shift_lights(top=14, h=34):
+    items, n, w, gap = [], 15, 70, 12
+    left0 = (W - (n * w + (n - 1) * gap)) // 2
+    for i in range(n):
+        th = 70 + i * 2  # 70% .. 98%
+        col = GREEN if i < 5 else (YELLOW if i < 10 else RED)
+        items.append(rect(f"Shift {i+1}", left0 + i * (w + gap), top, w, h, bg=col, radius=6,
+                          bg_expr=f"if({REDLINE}, '#FFD500F9', '{col}')",
+                          opacity=f"if({RPM_PCT} >= {th} or {REDLINE}, 100, 12)"))
+    return items
+
+
+def pit_limiter_overlay():
+    return [text("Pit limiter", 454, 194, 372, 90, 48, static="PIT LIMITER", bold=True,
+                 color=WHITE, bg="#FF1565C0", visible=f"isnull([{G}PitLimiterOn],0) = 1",
+                 opacity=f"if(blink('apexlim', 400, true), 100, 55)")]
+
+
+def cell(name, l, t, w, h, lab, expr, size=46, color_expr=None, bg_expr=None, label_color_expr=None):
+    lb = label(name + " lbl", l, t + 6, w, lab)
+    if label_color_expr:
+        lb.setdefault("Bindings", {})["TextColor"] = f(label_color_expr)
+    return [rect(name + " bg", l, t, w, h, bg_expr=bg_expr), lb,
+            text(name, l, t + 34, w, h - 40, size, expr=expr, bold=True, color_expr=color_expr)]
+
+
+def screen(name, items, idx, sid=None, ingame=True):
+    # en reposo (sin juego) SimHub solo rota entre pantallas "Idle": las principales lo son todas
+    return {"InGameScreen": ingame, "IdleScreen": ingame, "PitScreen": False,
+            "ScreenId": sid or gid(), "IsForegroundLayer": False, "IsBackgroundLayer": False,
+            "BackgroundColor": BG, "Items": items, "Id": gid(), "Name": name}
+
+
+def title(txt):
+    return text("Titulo", 24, 60, 400, 40, 26, static=txt, color=ACCENT, align=0, bold=True)
+
+
+def chart(name, l, t, w, h, expr, color, points=200, thickness=3):
+    it = base("ChartItem", name, l, t, w, h, bindings={"CurrentValue": f(expr)})
+    it.update({"ChartSuspended": False, "ChartEnabled": True, "CurrentValue": 0.0,
+               "Minimum": -1.0, "UseMinimum": True, "Maximum": 101.0, "UseMaximum": True,
+               "LineColor": color, "LineTickness": thickness, "PointsCount": float(points),
+               "RenderingSkip": 0, "MinimumRefreshIntervalMS": 0.0})
+    return it
+
+
+def pedal_traces(l, t, w, h):
+    """Grafica en el tiempo de acelerador (verde) y freno (rojo)."""
+    it = [rect("Pedales bg", l, t, w, h)]
+    it.append(text("Pedales lbl acel", l + 12, t + 6, w / 2 - 12, 26, 18, static="ACELERADOR",
+                   color=GREEN, align=0))
+    it.append(text("Pedales lbl freno", l + w / 2, t + 6, w / 2 - 12, 26, 18, static="FRENO",
+                   color=RED, align=2))
+    gt, gh = t + 34, h - 44
+    for frac in (0.5,):  # linea guia al 50 %
+        it.append(rect("Pedales guia", l + 10, gt + gh * (1 - frac), w - 20, 1, bg="#FF2A2F36", radius=0))
+    it.append(chart("Traza acelerador", l + 10, gt, w - 20, gh,
+                    f"isnull([{G}Throttle],0)", GREEN))
+    it.append(chart("Traza freno", l + 10, gt, w - 20, gh,
+                    f"isnull([{G}Brake],0)", RED))
+    return it
+
+
+def triple_block(name, l, t, w, h, items, size=30):
+    """Panel unico con varios indicadores separados por lineas verticales.
+    items: (etiqueta, ancho, expresion, color_expr|None)"""
+    it = [rect(name + " bg", l, t, w, h)]
+    x = l
+    for i, (lab, iw, expr, col) in enumerate(items):
+        if i:
+            it.append(rect(f"{name} sep {i}", x, t + 12, 1, h - 24, bg="#FF2A2F36", radius=0))
+        it.append(label(f"{name} {lab} lbl", x, t + 8, iw, lab))
+        it.append(text(f"{name} {lab}", x, t + 38, iw, h - 50, size, bold=True, expr=expr, color_expr=col))
+        x += iw
+    return it
+
+
+ICON_COLORS = {"luces": "#00E676", "limpia": "#00B8D4", "contacto": "#FFB300", "motor": "#00E676"}
+
+
+def image(name, img, l, t, w, h, visible=None):
+    it = base("ImageItem", name, l, t, w, h, visible=visible)
+    # los iconos no se deforman: mismo tamano, centrados en su sitio estirado
+    it.update({"Image": img, "AutoSize": False, "Width": float(w), "Left": (l + w / 2) * SX - w / 2})
+    return it
+
+
+def status_block(l, t, w, h):
+    """Mismo formato que los bloques triples, pero con iconos que cambian de color."""
+    it = [rect("Estado bg", l, t, w, h)]
+    lights = f"(isnull([{G}HeadlightsActive],0) = 1 or isnull([{G}HeadlightFlashActive],0) = 1)"
+    wipers = f"(isnull([{G}WipersActive],0) = 1 or isnull([{G}WiperLevel],0) > 0)"
+    running = f"isnull([{G}EngineStarted],0) = 1"
+    ignition = f"isnull([{G}EngineIgnitionOn],0) = 1"
+    cells = [
+        ("LUCES", [("apex_luces_on", lights), ("apex_luces_off", f"not {lights}")]),
+        ("LIMPIA", [("apex_limpia_on", wipers), ("apex_limpia_off", f"not {wipers}")]),
+        ("MOTOR", [("apex_motor_on", running),
+                   ("apex_motor_contacto", f"not {running} and {ignition}"),
+                   ("apex_motor_off", f"not {running} and not {ignition}")]),
+    ]
+    iw, sz = w / 3, 80
+    for i, (lab, states) in enumerate(cells):
+        x = l + i * iw
+        if i:
+            it.append(rect(f"Estado sep {i}", x, t + 12, 1, h - 24, bg="#FF2A2F36", radius=0))
+        for img, cond in states:
+            it.append(image(f"Icono {img}", img, x + (iw - sz) / 2, t + (h - sz) / 2, sz, sz, visible=cond))
+    return it
+
+
+def js(expr):
+    return {"Formula": {"JSExt": 0, "Interpreter": 1, "Expression": expr}, "Mode": 2}
+
+
+def goto_button(name, l, t, w, h, target_sid):
+    """Zona tactil transparente que salta a otra pantalla."""
+    it = base("ButtonItem", name, l, t, w, h)
+    it.update({"AutoSize": False, "SimulatedKey": 0,
+               "SimulatedKeyV2": {"KeyCode": 0, "Win": False, "Ctrl": False, "Alt": False, "Shift": False},
+               "SimulateKey": False, "TriggerAction": "None", "TriggerSimHubInputName": "",
+               "TriggerControlMapperRoleName": "", "IsEnabled": True, "DisabledOpacity": 100,
+               "PressedOpacity": 100, "Childrens": [],
+               "Behavior": {"$type": "SimHub.Plugins.OutputPlugins.GraphicalDash.Behaviors.Buttons.GotoScreenBehavior, SimHub.Plugins",
+                            "Settings": {"ScreenId": target_sid, "DisableButtonIfCurrentScreen": False,
+                                         "ClearNavigationHistory": True}}})
+    return it
+
+
+# colores de clase: cada clase recibe siempre el mismo color de esta paleta
+CLASS_PALETTE = ["#FFFFD600", "#FF2979FF", "#FFFF4081", "#FF00E676", "#FFFF9100", "#FFB388FF", "#FF18FFFF"]
+
+
+def class_color_js(prop):
+    pal = ",".join(f"'{c}'" for c in CLASS_PALETTE)
+    return (f"const c = $prop('{prop}'); if (c === null || c === undefined || c === '') return '#00000000';"
+            f" const s = String(c); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;"
+            f" const p = [{pal}]; return p[h % p.length];")
+
+
+def page_dots(l, t, w, view, n=3):
+    it = []
+    for i in range(n):
+        dot = rect(f"Punto {i}", l + w - 18 - (n - 1 - i) * 16, t + 12, 8, 8, radius=4,
+                   bg=ACCENT if i == view else "#FF3A424D")
+        dot["Width"] = 8.0  # circulos, sin estirar
+        it.append(dot)
+    return it
+
+
+def left_gaps(l, t, w, h):
+    it = []
+    rows = [("Gap delante", "GAP DELANTE", "DriverAhead_00"), ("Gap detras", "GAP DETRAS", "DriverBehind_00")]
+    ch = (h - 10) / 2
+    for i, (n, lab, slot) in enumerate(rows):
+        e = f"isnull([{P}{slot}_Gap],0)"
+        it += cell(n, l, t + i * (ch + 10), w, ch, lab,
+                   f"if({e} = 0, '--', format({e}, '0.0;0.0'))", size=72)
+    return it
+
+
+def left_relative(l, t, w, h):
+    it = [rect("Rel bg", l, t, w, h)]
+    slots = [("DriverAhead_02", "-"), ("DriverAhead_01", "-"), ("DriverAhead_00", "-"),
+             (None, ""), ("DriverBehind_00", "+"), ("DriverBehind_01", "+"), ("DriverBehind_02", "+")]
+    n = len(slots); rh = (h - 12 - (n - 1) * 3) / n
+    for i, (slot, sign) in enumerate(slots):
+        y = t + 6 + i * (rh + 3)
+        me = slot is None
+        if me:
+            it.append(rect(f"Rel {i} bg", l + 6, y, w - 12, rh, bg="#FF0E3A44", radius=4))
+            it.append(rect(f"Rel {i} clase", l + 6, y, 8, rh, bg=ACCENT, radius=2))
+            vals = [("pos", f"'P' + format(isnull([{G}Position],0),'0')"), ("num", "''"), ("name", "'TU'"), ("gap", "''")]
+        else:
+            s_ = P + slot
+            strip = rect(f"Rel {i} clase", l + 6, y, 8, rh, radius=2)
+            strip["Bindings"] = {"BackgroundColor": js(class_color_js(f"{s_}_CarClass"))}
+            it.append(strip)
+            vals = [("pos", f"if(isnull([{s_}_Position],0) = 0, '', 'P' + format([{s_}_Position],'0'))"),
+                    ("num", f"if(isnull([{s_}_CarNumber],'') = '', '', '#' + [{s_}_CarNumber])"),
+                    ("name", f"isnull([{s_}_Name],'')"),
+                    ("gap", f"if(isnull([{s_}_Gap],0) = 0, '', '{sign}' + format([{s_}_Gap],'0.0;0.0'))")]
+        cols = {"pos": (l + 20, 64, 0), "num": (l + 86, 64, 0), "name": (l + 154, w - 154 - 100, 0),
+                "gap": (l + w - 102, 92, 2)}
+        for key, expr in vals:
+            x, cw, a = cols[key]
+            col = ACCENT if me else (LABEL if key == "num" else
+                                     (WHITE if key != "gap" else (GREEN if sign == "+" else RED)))
+            it.append(text(f"Rel {i} {key}", x, y, cw, rh, 22, expr=expr, align=a, bold=me or key == "gap",
+                           color=col))
+    return it
+
+
+def left_times(l, t, w, h):
+    it = []
+    est = f"[{P}EstimatedLapTime]"
+    best_s = f"timespantoseconds(isnull([{G}BestLapTime],'00:00:00'))"
+    est_s = f"timespantoseconds(isnull({est},'00:00:00'))"
+    ch = (h - 20) / 3
+    it += cell("Predicha", l, t, w, ch, "PREDICHA",
+               f"if({est_s} <= 0, '-:--.---', format({est}, 'm\\\\:ss\\\\.fff'))", size=52,
+               color_expr=f"if({est_s} > 0 and {best_s} > 0 and {est_s} < {best_s}, '{GREEN}', '{WHITE}')")
+    for i, (lab, beh, col) in enumerate([("ULTIMA", "LastLapTime", WHITE), ("MEJOR", "SessionBestTime", "#FFD500F9")]):
+        y = t + (i + 1) * (ch + 10)
+        it.append(rect(f"T {lab} bg", l, y, w, ch))
+        it.append(label(f"T {lab} lbl", l, y + 6, w, lab))
+        it.append(text(f"T {lab}", l, y + 34, w, ch - 40, 52, bold=True, static="-:--.---", color=col,
+                       behavior=laptime_behavior(beh)))
+    return it
+
+
+LEFT_VIEWS = [left_gaps, left_relative, left_times]
+
+
+def incident_block(l, t, w, h):
+    """Contador de incidentes (iRacing) con el limite de la sesion si lo hay."""
+    pre = ("function n(v){ const x = parseInt(v); return isNaN(x) ? null : x; }"
+           " const inc = [n($prop('DataCorePlugin.GameRawData.SessionData.DriverInfo.DriverIncidentCount')),"
+           " n($prop('DataCorePlugin.GameRawData.IncidentPoints'))].find(x => x !== null);"
+           " const lim = [n($prop('DataCorePlugin.GameRawData.SessionData.WeekendInfo.WeekendOptions.IncidentLimit')),"
+           " n($prop('DataCorePlugin.GameRawData.MaxIncidentPoints'))].find(x => x !== null && x > 0);")
+    it = [rect("Inc bg", l, t, w, h), label("Inc lbl", l, t + 8, w, "INC")]
+    val = text("Inc", l, t + 34, w, 46, 40, bold=True)
+    val["Bindings"] = {
+        "Text": js(f"{pre} return inc === undefined || inc === null ? '--' : inc + 'x';"),
+        "TextColor": js(f"{pre} if (inc == null || !lim) return '{WHITE}'; const r = inc / lim;"
+                        f" return r >= 0.8 ? '{RED}' : r >= 0.5 ? '{YELLOW}' : '{WHITE}';"),
+    }
+    lim_t = text("Inc limite", l, t + 80, w, 24, 18, color=LABEL)
+    lim_t["Bindings"] = {"Text": js(f"{pre} return lim ? 'de ' + lim : '';")}
+    return it + [val, lim_t]
+
+
+# ---------- PANTALLA 1: CARRERA ----------
+TOP_ROW = 84  # alto real de la fila superior de Carrera (antes ~117)
+
+
+def remap_race_rows(items):
+    """Diseno: fila superior y 64..174, resto y 184..700. Salida: fila superior 24..24+TOP_ROW, resto debajo."""
+    kt = TOP_ROW / 110
+    y1 = 24 + TOP_ROW + 10
+    kb = (700 - y1) / (700 - 184)
+    for x in items:
+        if x["Top"] < 179:
+            cx = x["Left"] + x["Width"] / 2
+            x["Top"] = round(24 + (x["Top"] - 64) * kt)
+            x["Height"] = round(x["Height"] * kt)
+            if "FontSize" in x:
+                x["FontSize"] = round(x["FontSize"] * max(kt, 0.85))
+            if x.get("Image"):  # iconos: mantener proporcion
+                x["Width"] = float(x["Height"])
+                x["Left"] = cx - x["Width"] / 2
+        else:
+            x["Top"] = round(y1 + (x["Top"] - 184) * kb)
+            x["Height"] = round(x["Height"] * kb)
+    return items
+
+
+def race(view=0, next_sid=None):
+    it = []  # sin luces de cambio: ya las tiene el volante
+    # zona superior: y 64..570 ; fila inferior: y 580..700
+    # izquierda: estado del coche con iconos (luces, limpia, motor)
+    it += status_block(24, 64, 290, 110)
+    it += incident_block(324, 64, 120, 110)
+    # izquierda: panel intercambiable (toque -> siguiente vista)
+    it += LEFT_VIEWS[view](24, 184, 420, 386)
+    it += page_dots(24, 184, 420, view)
+    # centro: delta arriba, marcha y velocidad debajo
+    it.append(rect("Delta bg", 454, 64, 372, 110, bg_expr=f"if({DELTA} < 0, '#FF0B3D23', '#FF3D0B12')"))
+    it.append(label("Delta lbl", 454, 70, 372, "DELTA"))
+    it.append(text("Delta", 454, 94, 372, 76, 64, bold=True,
+                   expr=f"format({DELTA}, '+0.000;-0.000')",
+                   color_expr=f"if({DELTA} < 0, '{GREEN}', '{RED}')"))
+    it.append(rect("Centro bg", 454, 184, 372, 386))
+    it.append(text("Marcha", 454, 188, 372, 252, 240, expr=f"isnull([{G}Gear],'N')", bold=True,
+                   color_expr=f"if({REDLINE}, '{RED}', '{WHITE}')"))
+    it.append(text("Velocidad", 454, 438, 372, 70, 60,
+                   expr=f"format(isnull([{G}SpeedKmh],0),'0')", bold=True))
+    it.append(label("Kmh", 454, 504, 372, "KM/H"))
+    it.append(text("RPM", 454, 530, 372, 36, 26, color=LABEL,
+                   expr=f"format(isnull([{G}Rpms],0),'0') + ' RPM'"))
+    it += pit_limiter_overlay()
+    # derecha: bloque de sesion (tiempo, posicion, vueltas)
+    it += triple_block("Sesion", 836, 64, 420, 110, [
+        ("TIEMPO", 160, f"format(isnull([{G}SessionTimeLeft],'00:00:00'), 'hh\\\\:mm\\\\:ss')", None),
+        ("POS", 130, f"'P' + format(isnull([{G}Position],0),'0') + '/' + format(isnull([{G}OpponentsCount],0),'0')", None),
+        ("VUELTA", 130, f"format(isnull([{G}CurrentLap],0),'0') + if(isnull([{G}TotalLaps],0) > 0, "
+                        f"'/' + format([{G}TotalLaps],'0'), '')", None),
+    ])
+    # ultima y mejor, lado a lado
+    for i, (lab, beh, col) in enumerate([("ULTIMA", "LastLapTime", WHITE), ("MEJOR", "SessionBestTime", "#FFD500F9")]):
+        l = 836 + i * 215
+        it.append(rect(f"{lab} bg", l, 184, 205, 110))
+        it.append(label(f"{lab} lbl", l, 190, 205, lab))
+        it.append(text(lab.title(), l, 220, 205, 66, 36, bold=True, static="-:--.---", color=col,
+                       behavior=laptime_behavior(beh)))
+    it += pedal_traces(836, 304, 420, 266)
+    # fila inferior izquierda: TC, ABS, BB, MAP
+    aids = [("TC", "TCLevel", "0"), ("ABS", "ABSLevel", "0"), ("BB", "BrakeBias", "0.0"), ("MAP", "EngineMap", "0")]
+    aw = (802 - 3 * 10) / 4
+    active = {"TC": ("TCActive", "#FF2979FF"), "ABS": ("ABSActive", YELLOW)}  # se iluminan al actuar
+    for i, (lab, prop, fmt) in enumerate(aids):
+        kw = {}
+        if lab in active:
+            on = f"isnull([{G}{active[lab][0]}],0) = 1"
+            kw = dict(bg_expr=f"if({on}, '{active[lab][1]}', '{PANEL}')",
+                      color_expr=f"if({on}, '#FF000000', '{WHITE}')",
+                      label_color_expr=f"if({on}, '#FF000000', '{LABEL}')")
+        it += cell(f"Ayuda {lab}", 24 + i * (aw + 10), 580, aw, 120, lab,
+                   f"if(isnull([{G}{prop}],-1) < 0, '--', format([{G}{prop}],'{fmt}'))", size=46, **kw)
+    # fila inferior derecha (bajo la columna derecha): LITROS, AVG, LAPS en un solo bloque
+    RL = f"isnull([{C}Fuel_RemainingLaps],0)"
+    it += triple_block("Fuel", 836, 580, 420, 120, [
+        ("LITROS", 140, f"format({FUEL},'0.0')", None),
+        ("AVG", 140, f"if({LPL} <= 0, '--', format({LPL},'0.00'))", None),
+        ("LAPS", 140, f"if({RL} <= 0, '--', format({RL},'0.0'))",
+         f"if({RL} > 0 and {RL} < 2, '{RED}', '{WHITE}')"),
+    ], size=38)
+    # reparto vertical final: fila superior baja (TOP_ROW px) y el resto para los paneles de abajo
+    if next_sid:  # la zona tactil va encima de todo
+        it.append(goto_button("Toque panel izquierdo", 24, 184, 420, 386, next_sid))
+    remap_race_rows(it)
+    return flag_frame() + it
+
+
+# ---------- PANTALLA 2: NEUMATICOS ----------
+def temp_color(e):
+    return (f"if({e} <= 0, '#FF2A2F36', if({e} < 70, '#FF1E5AA8', if({e} < 95, '#FF1E9E4A', "
+            f"if({e} < 105, '#FFE0A800', '#FFD32F2F'))))")
+
+
+def wheel(name, code, l, t, left_side):
+    it = [rect(name + " bg", l, t, 420, 270)]
+    it.append(text(name + " titulo", l, t + 6, 420, 34, 24, static=code, color=ACCENT, bold=True))
+    zones = ["Outer", "Middle", "Inner"] if left_side else ["Inner", "Middle", "Outer"]
+    for i, z in enumerate(zones):
+        e = f"isnull([{G}TyreTemperature{name}{z}],0)"
+        it.append(text(f"{name} {z}", l + 12 + i * 134, t + 46, 128, 90, 40, bold=True,
+                       expr=f"if({e} <= 0, '--', format({e},'0'))", bg_expr=temp_color(e)))
+    pe = f"isnull([{G}TyrePressure{name}],0)"
+    it.append(label(name + " p lbl", l, t + 144, 210, "PRESION"))
+    it.append(text(name + " presion", l, t + 172, 210, 60, 38, bold=True,
+                   expr=f"if({pe} <= 0, '--', format({pe},'0.0'))"))
+    we = f"isnull([{G}TyreWear{name}],-1)"
+    it.append(label(name + " w lbl", l + 210, t + 144, 210, "DESGASTE"))
+    it.append(text(name + " desgaste", l + 210, t + 172, 210, 60, 38, bold=True,
+                   expr=f"if({we} < 0, '--', format({we},'0') + '%')"))
+    be = f"isnull([{G}BrakeTemperature{name}],0)"
+    it.append(text(name + " freno", l, t + 232, 420, 32, 22, color=LABEL,
+                   expr=f"'FRENO ' + if({be} <= 0, '--', format({be},'0') + ' C')"))
+    return it
+
+
+def tyres():
+    it = flag_frame() + [title("NEUMATICOS")]
+    it += wheel("FrontLeft", "DEL. IZQ.", 24, 110, True)
+    it += wheel("FrontRight", "DEL. DCH.", 836, 110, False)
+    it += wheel("RearLeft", "TRAS. IZQ.", 24, 400, True)
+    it += wheel("RearRight", "TRAS. DCH.", 836, 400, False)
+    it += cell("Agua", 460, 110, 360, 130, "AGUA",
+               f"if(isnull([{G}WaterTemperature],0) <= 0, '--', format([{G}WaterTemperature],'0') + ' C')")
+    it += cell("Aceite", 460, 250, 360, 130, "ACEITE",
+               f"if(isnull([{G}OilTemperature],0) <= 0, '--', format([{G}OilTemperature],'0') + ' C')")
+    it += cell("Reparto", 460, 400, 360, 130, "REPARTO FRENADA",
+               f"if(isnull([{G}BrakeBias],0) <= 0, '--', format([{G}BrakeBias],'0.0') + '%')")
+    it.append(text("Leyenda", 460, 540, 360, 130, 18, color=LABEL,
+                   static="AZUL frio  VERDE ok\nAMARILLO alto  ROJO muy alto"))
+    return it
+
+
+# ---------- PANTALLA 3: ESTRATEGIA ----------
+def strategy():
+    it = flag_frame() + [title("ESTRATEGIA")]
+    cw = (1232 - 2 * 10) / 3
+    rows = [
+        [("COMBUSTIBLE", f"format({FUEL},'0.0') + ' L'", None),
+         ("CONSUMO MEDIO", f"format({LPL},'0.00') + ' L/V'", None),
+         ("ULTIMA VUELTA", f"format(isnull([{C}Fuel_LastLapConsumption],0),'0.00') + ' L'", None)],
+        [("VUELTAS CON FUEL", f"format(isnull([{C}Fuel_RemainingLaps],0),'0.0')",
+          f"if(isnull([{C}Fuel_RemainingLaps],99) < 2, '{RED}', '{WHITE}')"),
+         ("VUELTAS DE CARRERA", f"if({LAPS_LEFT_RACE} <= 0, '--', format({LAPS_LEFT_RACE},'0.0'))", None),
+         ("REPOSTAR (+1 V)", f"if({LPL} <= 0, '--', if({FUEL_NEEDED} <= 0, 'NO', format({FUEL_NEEDED},'0.0') + ' L'))",
+          f"if({LPL} > 0 and {FUEL_NEEDED} > 0, '{YELLOW}', '{GREEN}')")],
+        [("SESION", f"isnull([{G}SessionTypeName],'--')", None),
+         ("TIEMPO RESTANTE", f"format(isnull([{G}SessionTimeLeft],'00:00:00'), 'hh\\\\:mm\\\\:ss')", None),
+         ("PIT LANE", f"if(isnull([{G}IsInPitLane],0) = 1, 'EN PIT', 'PISTA')",
+          f"if(isnull([{G}IsInPitLane],0) = 1, '{ACCENT}', '{WHITE}')")],
+    ]
+    for r, row in enumerate(rows):
+        for c, (lab, expr, col) in enumerate(row):
+            it += cell(f"E{r}{c}", 24 + c * (cw + 10), 110 + r * 200, cw, 190, lab, expr, size=36 if lab == "SESION" else 60, color_expr=col)
+    it += pit_limiter_overlay()
+    return it
+
+
+# ---------- PANTALLA 4: RELATIVOS ----------
+def relatives():
+    it = flag_frame() + [title("RELATIVOS")]
+    cols = [("POS", 24, 140, 1), ("#", 174, 140, 1), ("PILOTO", 324, 700, 0), ("GAP", 1034, 222, 2)]
+    for n, l, w, a in cols:
+        it.append(label("Cab " + n, l + 10, 104, w - 20, n, align=a))
+    slots = [("DriverAhead_02", "-"), ("DriverAhead_01", "-"), ("DriverAhead_00", "-"),
+             (None, ""), ("DriverBehind_00", "+"), ("DriverBehind_01", "+"), ("DriverBehind_02", "+")]
+    rh = 78
+    for i, (slot, sign) in enumerate(slots):
+        t = 138 + i * (rh + 4)
+        me = slot is None
+        it.append(rect(f"Fila {i}", 24, t, 1232, rh, bg="#FF0E3A44" if me else PANEL, radius=6))
+        if me:
+            vals = [f"'P' + format(isnull([{G}Position],0),'0')", "'--'", "'TU'", "'0.0'"]
+        else:
+            s = P + slot
+            vals = [f"if(isnull([{s}_Position],0) = 0, '', 'P' + format([{s}_Position],'0'))",
+                    f"'' + isnull([{s}_CarNumber],'')",
+                    f"isnull([{s}_Name],'')",
+                    f"if(isnull([{s}_Gap],0) = 0, '', '{sign}' + format([{s}_Gap],'0.0;0.0'))"]
+        for (n, l, w, a), v in zip(cols, vals):
+            col = ACCENT if me else (GREEN if (n == "GAP" and sign == "+") else (RED if n == "GAP" else WHITE))
+            it.append(text(f"F{i} {n}", l + 10, t, w - 20, rh, 34, expr=v, align=a, bold=me or n == "GAP",
+                           color=col))
+    return it
+
+
+def build(outdir):
+    sids = [gid() for _ in LEFT_VIEWS]
+    race_names = ["Carrera", "Carrera - Relative", "Carrera - Tiempos"]
+    race_screens = [screen(race_names[v], race(v, sids[(v + 1) % len(sids)]), 0 if v == 0 else 9,
+                           sid=sids[v], ingame=(v == 0)) for v in range(len(sids))]
+    import pitwall_apex
+    pit = pitwall_apex.pitwall_screens(screen, [gid() for _ in pitwall_apex.TABS])
+    # rotacion normal: Carrera, Pitwall, Neumaticos, Estrategia (el pitwall sustituye a Relativos)
+    screens = ([race_screens[0], pit[0], screen("Neumaticos", tyres(), 2), screen("Estrategia", strategy(), 3)]
+               + race_screens[1:] + pit[1:])
+    dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,
+            "Screens": screens}
+    # grabadora de vueltas: variable del dashboard que se evalua siempre, este en la pantalla que este
+    rec = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "grabadora_vueltas.js"), encoding="utf-8").read()
+    dash["Variables"] = {"DashboardVariables": [{
+        "VariableName": "apxrec", "EvaluateOnlyOnce": False, "OverrideWithParentDashboardVariableWhenAvailable": False,
+        "ValueExpression": {"JSExt": 1, "Interpreter": 1, "Expression": rec}, "EvaluateBeforeScreenRoles": True}]}
+    meta = {"Category": None, "Title": NAME, "Description": "Dashboard propio para iRacing y AC EVO",
+            "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3],
+            "IdleScreensIndexs": [0, 1, 2, 3], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,
+            "Width": float(OUT_W), "Height": float(H), "OverlaySizeWarning": True, "MetadataVersion": 2.0,
+            "EnableOnDashboardMessaging": True, "PitScreensIndexs": []}
+    import hashlib, io, struct
+    import iconos_apex
+    icons = iconos_apex.all_icons(ICON_COLORS)
+    dash["Images"] = [{"Name": n, "Extension": ".png", "Modified": False, "Optimized": False,
+                       "Width": struct.unpack(">I", b[16:20])[0], "Height": struct.unpack(">I", b[20:24])[0],
+                       "Length": len(b), "MD5": hashlib.md5(b).hexdigest()} for n, b in icons.items()]
+    d = os.path.join(outdir, NAME)
+    os.makedirs(d, exist_ok=True)
+    with zipfile.ZipFile(os.path.join(d, NAME + ".djson.ressources"), "w", zipfile.ZIP_DEFLATED) as rz:
+        for n, b in icons.items():
+            rz.writestr(n + ".png", b)
+    with open(os.path.join(d, NAME + ".djson"), "w", encoding="utf-8") as fh:
+        json.dump(dash, fh, indent=1, ensure_ascii=False)
+    with open(os.path.join(d, NAME + ".djson.metadata"), "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=2)
+    zpath = os.path.join(outdir, NAME + ".simhubdash")
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for fn in os.listdir(d):
+            z.write(os.path.join(d, fn), f"{NAME}/{fn}")
+    n = sum(len(s["Items"]) for s in screens)
+    print(f"OK: {d} ({n} elementos) y {zpath}")
+
+
+if __name__ == "__main__":
+    build(sys.argv[1] if len(sys.argv) > 1 else ".")
