@@ -303,6 +303,32 @@ def lap_color_js(slot, ahead):
             f" return d < 0 ? '{LAPPED}' : (d > 0 ? '{LAPPING}' : '{WHITE}');")
 
 
+def live_pos_js(slot):
+    """Posicion en vivo de un coche del relative (slot None = el jugador).
+    La oficial del juego (en iRacing) solo cambia al cruzar meta; en carrera se cuenta cuantos
+    coches llevan mas distancia (vuelta + fraccion). Fuera de carrera o sin datos, la oficial."""
+    if slot is None:
+        off = f"$prop('{G}Position')"
+        find = "const me = getplayerleaderboardposition();"
+    else:
+        s_ = P + slot
+        off = f"$prop('{s_}_Position')"
+        find = (f"const nm = String($prop('{s_}_Name') || ''); if (!nm) return '';"
+                f" const num = String($prop('{s_}_CarNumber') || ''); let me = -1;"
+                f" for (let p = 1; p <= tot + 1; p++) {{ if (driveravailable(p) && String(drivername(p) || '') === nm"
+                f" && String(drivercarnumber(p) || '') === num) {{ me = p; break; }} }}")
+    return (f"function fb(){{ const v = parseInt({off}) || 0; return v > 0 ? 'P' + v : ''; }}"
+            f" const st = String($prop('{G}SessionTypeName') || '').toLowerCase();"
+            f" if (st.indexOf('race') < 0) return fb();"
+            f" const tot = parseInt($prop('{G}OpponentsCount')) || 0;"
+            f" {find} if (!(me > 0)) return fb();"
+            f" const pr = p => {{ const v = parseFloat(drivercurrentlaphighprecision(p)); return isNaN(v) ? null : v; }};"
+            f" const mine = pr(me); if (mine === null || mine < 1) return fb();"
+            f" let pos = 1; for (let p = 1; p <= tot + 1; p++) {{ if (p === me || !driveravailable(p)) continue;"
+            f" const v = pr(p); if (v !== null && v > mine) pos++; }}"
+            f" return 'P' + pos;")
+
+
 def left_relative(l, t, w, h):
     it = [rect("Rel bg", l, t, w, h)]
     slots = [("DriverAhead_02", "-"), ("DriverAhead_01", "-"), ("DriverAhead_00", "-"),
@@ -332,6 +358,8 @@ def left_relative(l, t, w, h):
                                      (WHITE if key != "gap" else (GREEN if sign == "+" else RED)))
             t_ = text(f"Rel {i} {key}", x, y, cw, rh, 22, expr=expr, align=a, bold=me or key == "gap",
                       color=col)
+            if key == "pos":
+                t_["Bindings"]["Text"] = js(live_pos_js(slot))
             if not me and key in ("pos", "name"):
                 t_["Bindings"]["TextColor"] = js(lap_color_js(slot, sign == "-"))
             it.append(t_)
