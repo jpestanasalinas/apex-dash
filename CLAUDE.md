@@ -1,0 +1,48 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Qué es
+
+Apex Dash es un dashboard de SimHub (iRacing y AC EVO) para un móvil en horizontal (1600×720, 20:9). **No se edita en el editor de SimHub**: todo el `.djson` lo genera Python. El proyecto, el README, los comentarios y los mensajes de commit están en español.
+
+## Comandos
+
+```powershell
+pip install pillow                 # única dependencia (iconos)
+python generar_apex_dash.py        # genera en la carpeta actual
+python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"   # otra carpeta de salida
+```
+
+No hay tests, linter ni build aparte. La única comprobación es que el script termine con `OK: ... (N elementos)` y, para cambios visuales, importar el `.simhubdash` en SimHub y verlo en `http://<IP-del-PC>:8888`.
+
+Los artefactos generados **están versionados** (`Apex Dash/*.djson*` y `Apex Dash.simhubdash`): tras cambiar el código, regenera y commitea también la salida. Cada ejecución asigna UUID nuevos (`gid()`) a todos los elementos, así que el diff del `.djson` siempre es enorme; no es señal de error.
+
+## Arquitectura
+
+- **`generar_apex_dash.py`** es el núcleo: constantes (paleta, `FONT`, prefijos de propiedades `G`/`C`/`P` = `DataCorePlugin.GameData.`, `DataCorePlugin.Computed.`, `PersistantTrackerPlugin.`), fórmulas reutilizables (`FUEL`, `LPL`, `FUEL_NEEDED`, `DELTA`…), constructores de elementos (`base`, `rect`, `text`, `label`, `cell`, `chart`, `image`, `goto_button`) y las pantallas Carrera, Neumáticos y Estrategia. `build()` ensambla el dashboard, escribe el `.djson`, el `.metadata`, el zip `.djson.ressources` con los PNG y el paquete `.simhubdash`.
+- **`pitwall_apex.py`** importa de `generar_apex_dash` y define la pantalla Pitwall. Lo importa `build()` dentro de la función (evita la importación circular). Cada pestaña (`TABS`) es una pantalla independiente con una barra lateral de `goto_button`.
+- **`iconos_apex.py`** dibuja los iconos con Pillow en memoria (128 px, sobremuestreo ×4); `build()` los incrusta.
+- **`grabadora_vueltas.js`** no es un archivo que cargue SimHub: `build()` lee su texto y lo mete como variable del dashboard `apxrec` (JS, se evalúa en todas las pantallas). Guarda estado en `root.r` y devuelve un JSON `{l, b, lt, bt}` (última y mejor vuelta en 100 tramos) que leen los gráficos de telemetría del Pitwall.
+
+### Sistema de coordenadas (importante)
+
+- Se diseña en **1280×720** (`W, H`). `base()` multiplica `Left` y `Width` por `SX = OUT_W / W`; alturas y tamaños de letra **no** se escalan. Pasa siempre coordenadas de diseño a los constructores.
+- Carrera se diseña con la fila superior en y 64..174 y el resto en 184..700; `remap_race_rows()` lo reubica después (fila superior de alto `TOP_ROW`), reescalando también fuentes e iconos.
+- Las pestañas del Pitwall se diseñan en x 24..1256 y `squeeze()` las comprime a `CX0..1256` para dejar sitio a la barra lateral (opera sobre valores ya multiplicados por `SX`).
+
+### Fórmulas de enlace
+
+- `f(expr)` → fórmula NCalc de SimHub (`isnull(...)`, `format(...)`, `if(...)`, `[Propiedad]`).
+- `js(body)` → fórmula JavaScript (`$prop('...')`, el cuerpo termina en `return`). En el Pitwall, `jtext`/`jrect` envuelven esto. Cada fórmula JS es independiente, por eso utilidades como `JS_FMT_LAP` o `JS_NUM` se concatenan en cada una.
+- Los colores son ARGB `#AARRGGBB`.
+
+### Pantallas y navegación
+
+- Rotación con los botones de página de SimHub: Carrera, Pitwall (Relative), Neumáticos, Estrategia (índices 0–3 en `InGameScreensIndexs`/`IdleScreensIndexs` de la metadata).
+- Las vistas alternativas de Carrera (`LEFT_VIEWS`: gaps, relative, tiempos) y las demás pestañas del Pitwall son pantallas extra al final de la lista, con `ingame=False`, a las que se llega tocando (`goto_button` con `ScreenId`). Al añadir pantallas a la rotación, actualiza esos índices de la metadata en `build()`.
+- `relatives()` en `generar_apex_dash.py` ya no se usa (lo sustituyó el Pitwall); el comentario de cabecera del archivo está desactualizado en eso.
+
+### Ajustes habituales
+
+`OUT_W` para otra resolución, la paleta al principio de `generar_apex_dash.py`, fuente `Cousine`.
