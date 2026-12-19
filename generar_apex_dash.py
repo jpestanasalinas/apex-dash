@@ -734,6 +734,10 @@ def build(outdir):
         json.dump(dash, fh, indent=1, ensure_ascii=False)
     with open(os.path.join(d, NAME + ".djson.metadata"), "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2)
+    # portada que SimHub muestra en la lista de dashboards
+    import portada_apex
+    with open(os.path.join(d, NAME + ".djson.png"), "wb") as fh:
+        fh.write(portada_apex.png(OUT_W, H))
     zpath = os.path.join(outdir, NAME + ".simhubdash")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for fn in os.listdir(d):
