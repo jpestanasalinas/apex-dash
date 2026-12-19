@@ -233,7 +233,7 @@ def tab_session():
 # ---- telemetria de vuelta completa (la graba la variable 'apxrec' del dashboard) ----
 NBINS = 100
 JS_LOAD = ("const s = $prop('variable.apxrec'); if (!root.c || root.c.k !== s) { let d = null;"
-           " try { d = s ? JSON.parse(s) : null; } catch (e) {} let vm = 0;"
+           " try { d = s ? JSON.parse(s) : null; } catch (e) {} if (d && !d.l) d = null; let vm = 0;"
            " if (d) { [d.l, d.b].forEach(x => { if (x) x.s.forEach(v => { if (v > vm) vm = v; }); }); }"
            " root.c = { k: s, d: d, vm: vm || 1 }; } const d = root.c.d, vm = root.c.vm;")
 
@@ -292,7 +292,7 @@ def lap_telemetry(l, t, w, h):
 # ---------------- INGENIERO ----------------
 # Lee el analisis 'e' que calcula la grabadora al cerrar cada vuelta (curvas ordenadas por perdida).
 JS_ING = ("const s = $prop('variable.apxrec'); if (!root.e || root.e.k !== s) { let d = null;"
-          " try { d = s ? JSON.parse(s) : null; } catch (x) {} root.e = { k: s, e: d && d.e ? d.e : null }; }"
+          " try { d = s ? JSON.parse(s) : null; } catch (x) {} root.e = { k: s, e: d && d.e ? d.e : null, st: d && d.st || '' }; }"
           " const e = root.e.e;")
 ING_COLS = [("CURVA", 40, 100, 0), ("PERDIDA", 140, 130, 2), ("V MIN", 280, 150, 2), ("FRENADA", 440, 130, 2),
             ("GAS", 580, 110, 2), ("ABS", 700, 90, 2), ("TC", 800, 90, 2), ("CONSEJO", 910, 346, 0)]
@@ -366,9 +366,12 @@ def tab_engineer():
             it.append(ijtext(f"Ing f{r} {n}", l, y, w, rh, 18 if n == "CONSEJO" else 24, body, align=a,
                              bold=n in ("CURVA", "PERDIDA"), color=ACCENT if n == "CURVA" else WHITE,
                              color_body=f"{JS_FMT_LAP} {JS_ING} {col}" if col else None))
-    vac = text("Ing vacio", 24, t0, 1232, 700 - t0, 22, color=LABEL, bg=PANEL,
-               static="Completa una vuelta para el analisis (dos para comparar con tu referencia)")
-    vac["Bindings"] = {"Visible": js(f"{JS_ING} return !e;")}
+    # sin analisis todavia: dice que esta haciendo la grabadora o por que descarto la ultima vuelta
+    vac = ijtext("Ing vacio", 24, t0, 1232, 700 - t0, 22,
+                 "return root.e.st || 'Completa una vuelta para el analisis (dos para comparar con tu referencia)';",
+                 color=LABEL, align=1)
+    vac["BackgroundColor"] = PANEL
+    vac["Bindings"]["Visible"] = js(f"{JS_ING} return !e;")
     it.append(vac)
     return it
 
