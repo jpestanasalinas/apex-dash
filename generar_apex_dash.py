@@ -747,7 +747,7 @@ def build(outdir):
     dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,
             "Screens": screens}
     # variables del dashboard que se evaluan siempre, este en la pantalla que este:
-    # grabadora de vueltas y avisos de ajustes en el coche
+    # grabadora de vueltas, avisos de ajustes en el coche y meteorologia
     def variable(var, filename):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), filename), encoding="utf-8") as fh:
             code = fh.read()
@@ -755,7 +755,8 @@ def build(outdir):
                 "ValueExpression": {"JSExt": 1, "Interpreter": 1, "Expression": code}, "EvaluateBeforeScreenRoles": True}
 
     dash["Variables"] = {"DashboardVariables": [variable("apxrec", "grabadora_vueltas.js"),
-                                                variable("apxadj", "avisos_ajustes.js")]}
+                                                variable("apxadj", "avisos_ajustes.js"),
+                                                variable("apxmet", "meteo_sesion.js")]}
     meta = {"Category": None, "Title": NAME, "Description": "Dashboard propio para iRacing y AC EVO",
             "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3],
             "IdleScreensIndexs": [0, 1, 2, 3], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,

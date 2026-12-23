@@ -26,6 +26,7 @@ Los artefactos generados **están versionados** (`Apex Dash/*.djson*` y `Apex Da
 - **`portada_apex.py`** dibuja con Pillow la portada minimalista (solo el logo: APEX encima de DASH) (`Apex Dash.djson.png`, la imagen que SimHub muestra en la lista de dashboards). Usa Cousine de `SimHub\DashFonts` si está instalado y, si no, Consolas o DejaVu Sans Mono.
 - **`grabadora_vueltas.js`** no es un archivo que cargue SimHub: `build()` lee su texto y lo mete como variable del dashboard `apxrec` (JS, se evalúa en todas las pantallas). Graba la vuelta en `M` = 400 tramos (velocidad, pedales, tiempo de paso, ABS/TC), guarda estado en `root.r` y cronometra cada vuelta (cruce de meta interpolado, para no depender de que el juego dé tiempo a las vueltas invalidadas) y devuelve un JSON `{l, b, lt, bt, lv, bv, e}`: última y referencia (mejor válida o, si no hay, mejor no válida) reducidas a 100 tramos (gráficos de telemetría del Pitwall) y `e`, el análisis por curvas que lee la pestaña Ingeniero (se calcula una vez por vuelta, al conocerse `LastLapTime`).
 - **`avisos_ajustes.js`** se incrusta igual, como variable `apxadj`: detecta cambios de TC, ABS, BB y MAP y durante `AVISO_MS` devuelve `AJUSTE|valor|sentido` (si no, `''`). La leen `adjust_popup()` y `adjust_highlight()` en Carrera.
+- **`meteo_sesion.js`**: variable `apxmet`; muestrea cada minuto las condiciones actuales y devuelve `{now, ini, m10, m20}` para la pestaña Meteo del Pitwall. No hay previsión: ni el SDK de iRacing ni AC EVO la publican.
 
 ### Sistema de coordenadas (importante)
 

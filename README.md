@@ -30,7 +30,7 @@ La pantalla principal durante la conducción.
 
 ### Pitwall
 
-Pantalla con tres pestañas táctiles en la barra lateral. Al llegar desde la rotación se abre en **Clasificación**; las otras dos se abren tocando su botón. El relative de los coches que tienes cerca está en el panel izquierdo de Carrera.
+Pantalla con cinco pestañas táctiles en la barra lateral. Al llegar desde la rotación se abre en **Clasificación**; las demás se abren tocando su botón. El relative de los coches que tienes cerca está en el panel izquierdo de Carrera.
 
 | Vueltas | Sesión |
 |---|---|
@@ -40,6 +40,7 @@ Pantalla con tres pestañas táctiles en la barra lateral. Al llegar desde la ro
 - **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
 - **Sesión:** circuito, tipo de sesión, tiempo restante, posición, temperaturas de pista y aire, mejores vueltas y resumen de combustible.
 - **Ingeniero:** al cerrar cada vuelta detecta las curvas por los mínimos de velocidad y compara la última vuelta con tu mejor vuelta anterior, curva a curva: tiempo perdido o ganado, velocidad mínima, punto de frenada y de gas a fondo (en metros), y cuánto actúan el ABS en la frenada y el TC en la salida. Ordena las curvas de la que más tiempo pierde a la que menos y da un consejo para cada una. Los porcentajes de ABS y TC dependen de que el juego publique cuándo actúan. El tiempo de cada vuelta lo cronometra el propio dashboard, así que también se analizan las vueltas que el juego invalida (salidas de pista); se marcan como **NO VALIDA** si el juego no les da tiempo oficial o si sumas incidentes, y solo sirven de referencia mientras no tengas ninguna vuelta válida.
+- **Meteo:** temperaturas de aire y asfalto, lluvia, estado de la pista, cielo, viento, humedad y si la sesión está declarada en mojado, más su evolución (al entrar, hace 20 y 10 minutos y ahora). **No es una previsión:** ni el SDK de iRacing ni AC EVO la publican. Lluvia, pista, cielo, viento, humedad y neumáticos solo salen en iRacing.
 
 ### Neumáticos
 
@@ -84,6 +85,7 @@ python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
 | [`generar_apex_dash.py`](generar_apex_dash.py) | Script principal: paleta, componentes reutilizables y las pantallas Carrera, Neumáticos y Estrategia. |
 | [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Clasificación, Vueltas, Sesión, Ingeniero). |
 | [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 400 tramos y guarda velocidad, acelerador, freno, tiempo de paso y actuación de ABS y TC; da la telemetría de la última vuelta y la mejor y el análisis de la pestaña Ingeniero. |
+| [`meteo_sesion.js`](meteo_sesion.js) | Variable del dashboard que guarda una muestra por minuto de las condiciones meteorológicas para la pestaña Meteo. |
 | [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas y motor. |
 
 ### Ajustes

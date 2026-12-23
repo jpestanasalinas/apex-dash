@@ -1,11 +1,11 @@
-# Pantalla PITWALL de Apex Dash: pestañas táctiles CLASIFICACION, VUELTAS, SESION e INGENIERO.
+# Pantalla PITWALL de Apex Dash: pestañas táctiles CLASIFICACION, VUELTAS, SESION, INGENIERO y METEO.
 # Cada pestaña es una pantalla; la barra superior salta entre ellas.
 import generar_apex_dash as g
 from generar_apex_dash import (G, C, P, PANEL, LABEL, WHITE, ACCENT, GREEN, RED, YELLOW,
                                rect, text, label, cell, chart, js, goto_button, flag_frame, laptime_behavior,
                                FUEL, LPL, FUEL_NEEDED, LAPS_LEFT_RACE)
 
-TABS = ["CLASIFICACION", "VUELTAS", "SESION", "INGENIERO"]
+TABS = ["CLASIFICACION", "VUELTAS", "SESION", "INGENIERO", "METEO"]
 TOP = 24          # inicio del contenido (las pestanas van en una barra lateral)
 SIDE_W = 150      # ancho de la barra lateral de pestanas (coordenadas de diseno)
 CX0 = 24 + SIDE_W + 12           # el contenido se disena en 24..1256 y se comprime a CX0..1256
@@ -376,7 +376,62 @@ def tab_engineer():
     return it
 
 
-BUILDERS = [tab_standings, tab_laps, tab_session, tab_engineer]
+# ---------------- METEO ----------------
+# Lee las muestras que guarda la variable 'apxmet'. No hay prevision: los juegos no la publican.
+JS_MET = ("const s = $prop('variable.apxmet'); if (!root.w || root.w.k !== s) { let d = null;"
+          " try { d = s ? JSON.parse(s) : null; } catch (x) {} root.w = { k: s, d: d }; } const d = root.w.d;")
+# como se escribe cada dato de una muestra x
+MET_FMT = ("function v(k, x){ if (!x || x[k] === null || x[k] === undefined) return '--'; const n = x[k];"
+           " if (k === 'air' || k === 'road') return n.toFixed(1) + ' C';"
+           " if (k === 'rain' || k === 'hum') return Math.round(n * 100) + '%';"
+           " if (k === 'wet') return ['--', 'SECA', 'CASI SECA', 'ALGO HUMEDA', 'HUMEDA', 'MOJADA', 'MUY MOJADA',"
+           " 'INUNDADA'][n] || '--';"
+           " if (k === 'sky') return ['DESPEJADO', 'POCAS NUBES', 'MUY NUBOSO', 'CUBIERTO'][n] || '--';"
+           " if (k === 'decl') return n ? 'DE LLUVIA' : 'DE SECO';"
+           " if (k === 'wind') { let t = Math.round(n * 3.6) + ' km/h'; if (x.dir !== null)"
+           " t += ' ' + ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][((Math.round(x.dir / (Math.PI / 4)) % 8) + 8) % 8];"
+           " return t; } return String(n); }")
+MET_CELLS = [("AIRE", "air"), ("ASFALTO", "road"), ("LLUVIA", "rain"), ("ESTADO PISTA", "wet"),
+             ("CIELO", "sky"), ("VIENTO", "wind"), ("HUMEDAD", "hum"), ("NEUMATICOS", "decl")]
+MET_ROWS = [("ASFALTO", "road"), ("AIRE", "air"), ("LLUVIA", "rain"), ("ESTADO PISTA", "wet"), ("VIENTO", "wind")]
+MET_COLS = [("AL ENTRAR", "ini", 300), ("HACE 20 MIN", "m20", 540), ("HACE 10 MIN", "m10", 780), ("AHORA", "now", 1020)]
+
+
+def mtext(name, l, t, w, h, size, body, **kw):
+    it = jtext(name, l, t, w, h, size, f"{JS_MET} {MET_FMT} {body}", **kw)
+    it["MinimumRefreshIntervalMS"] = 1000.0
+    return it
+
+
+def tab_weather():
+    it = []
+    cw, ch = (1232 - 3 * 10) / 4, 128
+    for i, (lab, k) in enumerate(MET_CELLS):
+        l, t = 24 + (i % 4) * (cw + 10), TOP + (i // 4) * (ch + 10)
+        it += [rect(f"Met {i} bg", l, t, cw, ch), label(f"Met {i} lbl", l, t + 8, cw, lab),
+               mtext(f"Met {i}", l, t + 40, cw, ch - 48, 40, f"return v('{k}', d && d.now);", align=1, bold=True)]
+    # evolucion medida durante la sesion
+    t0 = TOP + 2 * (ch + 10)
+    it.append(rect("Met tabla bg", 24, t0, 1232, 700 - t0))
+    it.append(text("Met tabla titulo", 40, t0 + 6, 260, 30, 20, static="EVOLUCION", color=ACCENT,
+                   bold=True, align=0))
+    for n, key, l in MET_COLS:
+        it.append(label(f"Met cab {key}", l, t0 + 6, 220, n))
+    y0 = t0 + 40
+    rh = (700 - y0 - 34 - (len(MET_ROWS) - 1) * 4) / len(MET_ROWS)
+    for r, (lab, k) in enumerate(MET_ROWS):
+        y = y0 + r * (rh + 4)
+        it.append(rect(f"Met f{r} bg", 32, y, 1216, rh, bg="#FF0B0E13", radius=6))
+        it.append(text(f"Met f{r} lbl", 48, y, 240, rh, 22, static=lab, color=LABEL, align=0))
+        for n, key, l in MET_COLS:
+            it.append(mtext(f"Met f{r} {key}", l, y, 220, rh, 26, f"return v('{k}', d && d.{key});", align=1,
+                            bold=key == "now", color=WHITE if key == "now" else LABEL))
+    it.append(text("Met pie", 40, 700 - 30, 1200, 24, 14, color=LABEL, align=0,
+                   static="SIN PREVISION: el juego no la publica. Datos medidos durante la sesion."))
+    return it
+
+
+BUILDERS = [tab_standings, tab_laps, tab_session, tab_engineer, tab_weather]
 
 
 def pitwall_screens(screen_fn, sids):
