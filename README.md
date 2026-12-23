@@ -12,6 +12,13 @@ El dashboard no se edita a mano en el editor de SimHub: lo genera un script de P
 
 Las cuatro pantallas principales (Carrera, Pitwall, Neumáticos y Estrategia) rotan con los botones de página de SimHub. Las subpantallas se abren tocando el propio dashboard.
 
+### Espera
+
+Es lo único que se muestra mientras no hay juego en marcha; un toque abre Carrera.
+
+- Con el [plugin](#plugin-de-simhub-opcional) y tu **nombre o dorsal** puestos en su panel, sale una presentación de piloto con haces de velocidad y el dorsal dejando una estela, en tu color de tema.
+- Sin plugin, o con los dos campos vacíos, un reloj con la fecha.
+
 ### Carrera
 
 La pantalla principal durante la conducción.
@@ -91,6 +98,8 @@ También guarda un **historial de vueltas** por circuito y coche (tiempo, si es 
 
 En el menú de SimHub, **Apex Dash** abre el panel del plugin, donde puedes:
 
+- poner tu nombre y dorsal para la pantalla de espera;
+- elegir el color de tema de todo el dashboard: el cian original, gules, borgoña, púrpura, lapislázuli, verdigrís, musgo, oro viejo o cobre;
 - comparar solo con las vueltas de la sesión en lugar de con la guardada;
 - dejar de guardar el historial;
 - ver la referencia, el consumo y las últimas 50 vueltas del circuito y coche actuales;
@@ -143,6 +152,8 @@ python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
 | Archivo | Qué hace |
 |---|---|
 | [`generar_apex_dash.py`](generar_apex_dash.py) | Script principal: paleta, componentes reutilizables y las pantallas Carrera, Neumáticos y Estrategia. |
+| [`espera_apex.py`](espera_apex.py) | Pantalla de espera (presentación del piloto o reloj). |
+| [`tema_apex.py`](tema_apex.py) | Sustituye el color de acento por el tema elegido en el plugin. |
 | [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Clasificación, Vueltas, Sesión, Ingeniero, Meteo). |
 | [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 400 tramos y guarda velocidad, acelerador, freno, tiempo de paso y actuación de ABS y TC; da la telemetría de la última vuelta y la mejor y el análisis de la pestaña Ingeniero. |
 | [`avisos_ajustes.js`](avisos_ajustes.js) | Variable del dashboard que detecta los cambios de TC, ABS, reparto de frenada y mapa motor para el aviso en Carrera. |

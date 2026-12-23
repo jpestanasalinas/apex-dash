@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using ApexDash.Core;
@@ -25,14 +26,39 @@ namespace ApexDash
         {
             InitializeComponent();
             this.plugin = plugin;
+            Nombre.Text = plugin.Ajustes.Nombre;
+            Dorsal.Text = plugin.Ajustes.Dorsal;
             SoloSesion.IsChecked = plugin.Ajustes.SoloSesion;
             GuardarHistorial.IsChecked = plugin.Ajustes.GuardarHistorial;
+            CrearColores();
             foreach (var _ in Columnas) Tabla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Mostrar(null);
             // solo se actualiza mientras se ve
             reloj.Tick += (s, e) => Refrescar();
             Loaded += (s, e) => { Refrescar(); reloj.Start(); };
-            Unloaded += (s, e) => reloj.Stop();
+            Unloaded += (s, e) => { reloj.Stop(); GuardarPiloto(); };
+        }
+
+        private void CrearColores()
+        {
+            foreach (var tema in Tema.Todos)
+            {
+                var muestra = new Border
+                {
+                    Width = 84, Height = 34, CornerRadius = new CornerRadius(4),
+                    Background = (Brush)new BrushConverter().ConvertFromString("#" + tema.Hex),
+                };
+                var contenido = new StackPanel { Margin = new Thickness(0, 0, 14, 8) };
+                contenido.Children.Add(muestra);
+                contenido.Children.Add(new TextBlock { Text = tema.Nombre, HorizontalAlignment = HorizontalAlignment.Center });
+                var boton = new RadioButton
+                {
+                    Content = contenido, GroupName = "Tema", IsChecked = tema == Tema.De(plugin.Ajustes.Tema),
+                    Margin = new Thickness(0, 0, 10, 0),
+                };
+                boton.Checked += (s, e) => { plugin.Ajustes.Tema = tema.Nombre; plugin.AplicarAjustes(); };
+                Colores.Children.Add(boton);
+            }
         }
 
         private void Refrescar()
@@ -86,6 +112,24 @@ namespace ApexDash
 
         private static string Cantidad(double x, string unidad) =>
             x.ToString("0.00") + (unidad == null || unidad.StartsWith("L", StringComparison.OrdinalIgnoreCase) ? " L" : " " + unidad);
+
+        private void Piloto_LostFocus(object sender, RoutedEventArgs e) => GuardarPiloto();
+
+        private void Piloto_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) GuardarPiloto();
+        }
+
+        private void GuardarPiloto()
+        {
+            string nombre = Piloto.Nombre(Nombre.Text), dorsal = Piloto.Dorsal(Dorsal.Text);
+            Nombre.Text = nombre;
+            Dorsal.Text = dorsal;
+            if (nombre == plugin.Ajustes.Nombre && dorsal == plugin.Ajustes.Dorsal) return;
+            plugin.Ajustes.Nombre = nombre;
+            plugin.Ajustes.Dorsal = dorsal;
+            plugin.AplicarAjustes();
+        }
 
         private void Ajuste_Click(object sender, RoutedEventArgs e)
         {

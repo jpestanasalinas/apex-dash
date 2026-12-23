@@ -6,6 +6,29 @@
              TextElement.Foreground="White">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
+            <styles:SHSection Title="PILOTO" ShowSeparator="True">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel Margin="0,0,16,0">
+                            <TextBlock Margin="0,0,0,4" Text="Nombre" />
+                            <TextBox x:Name="Nombre" Width="260" MaxLength="24" LostFocus="Piloto_LostFocus" KeyDown="Piloto_KeyDown" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,4" Text="Dorsal" />
+                            <TextBox x:Name="Dorsal" Width="80" MaxLength="3" LostFocus="Piloto_LostFocus" KeyDown="Piloto_KeyDown" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Margin="0,8,0,0" Opacity="0.7" TextWrapping="Wrap"
+                               Text="Salen en la pantalla de espera del dashboard. Se guardan al salir del campo o al pulsar Intro. Si dejas los dos vacíos, se muestra el reloj." />
+                </StackPanel>
+            </styles:SHSection>
+            <styles:SHSection Title="COLOR DEL TEMA" ShowSeparator="True">
+                <StackPanel>
+                    <WrapPanel x:Name="Colores" />
+                    <TextBlock Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap"
+                               Text="Cambia el color de acento de todo el dashboard. Los verdes, rojos y amarillos que avisan de algo no cambian." />
+                </StackPanel>
+            </styles:SHSection>
             <styles:SHSection Title="AJUSTES" ShowSeparator="True">
                 <StackPanel>
                     <styles:SHToggleCheckbox x:Name="SoloSesion" Click="Ajuste_Click"

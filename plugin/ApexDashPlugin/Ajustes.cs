@@ -5,5 +5,8 @@ namespace ApexDash
     {
         public bool SoloSesion { get; set; }
         public bool GuardarHistorial { get; set; } = true;
+        public string Nombre { get; set; } = "";
+        public string Dorsal { get; set; } = "";
+        public string Tema { get; set; } = "";
     }
 }

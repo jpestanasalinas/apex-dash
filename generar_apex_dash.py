@@ -165,9 +165,9 @@ def cell(name, l, t, w, h, lab, expr, size=46, color_expr=None, bg_expr=None, la
             text(name, l, t + 34, w, h - 40, size, expr=expr, bold=True, color_expr=color_expr)]
 
 
-def screen(name, items, idx, sid=None, ingame=True):
-    # en reposo (sin juego) SimHub solo rota entre pantallas "Idle": las principales lo son todas
-    return {"InGameScreen": ingame, "IdleScreen": ingame, "PitScreen": False,
+def screen(name, items, idx, sid=None, ingame=True, idle=False):
+    # en reposo (sin juego) SimHub solo muestra pantallas "Idle": solo lo es la de espera (idle=True)
+    return {"InGameScreen": ingame, "IdleScreen": idle, "PitScreen": False,
             "ScreenId": sid or gid(), "IsForegroundLayer": False, "IsBackgroundLayer": False,
             "BackgroundColor": BG, "Items": items, "Id": gid(), "Name": name}
 
@@ -911,6 +911,11 @@ def build(outdir):
     # rotacion normal: Carrera, Pitwall (Clasificacion), Neumaticos, Estrategia
     screens = ([race_screens[0], pit[0], screen("Neumaticos", tyres(), 2), screen("Estrategia", strategy(), 3)]
                + race_screens[1:] + pit[1:])
+    # la de espera va al final para no mover los indices de la rotacion
+    import espera_apex
+    screens.append(screen("Espera", espera_apex.items(sids[0][0]), 4, ingame=False, idle=True))
+    import tema_apex
+    tema_apex.aplicar(screens)
     dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,
             "Screens": screens}
     # variables del dashboard que se evaluan siempre, este en la pantalla que este:
@@ -927,13 +932,14 @@ def build(outdir):
                                                 variable("apxrel", "relative_pilotos.js")]}
     meta = {"Category": None, "Title": NAME, "Description": "Dashboard propio para iRacing y AC EVO",
             "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3],
-            "IdleScreensIndexs": [0, 1, 2, 3], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,
+            "IdleScreensIndexs": [len(screens) - 1], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,
             "Width": float(OUT_W), "Height": float(H), "OverlaySizeWarning": True, "MetadataVersion": 2.0,
             "EnableOnDashboardMessaging": True, "PitScreensIndexs": []}
     import hashlib, io, struct
     import iconos_apex
     import logos_apex
-    icons = {**iconos_apex.all_icons(ICON_COLORS), **logos_apex.all_logos()}
+    icons = {**iconos_apex.all_icons(ICON_COLORS), **logos_apex.all_logos(),
+             **espera_apex.imagenes()}
     dash["Images"] = [{"Name": n, "Extension": ".png", "Modified": False, "Optimized": False,
                        "Width": struct.unpack(">I", b[16:20])[0], "Height": struct.unpack(">I", b[20:24])[0],
                        "Length": len(b), "MD5": hashlib.md5(b).hexdigest()} for n, b in icons.items()]

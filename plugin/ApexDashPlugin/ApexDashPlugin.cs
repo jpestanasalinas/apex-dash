@@ -10,7 +10,8 @@ using SimHub.Plugins;
 namespace ApexDash
 {
     /// <summary>
-    /// Publica ApexDashPlugin.VueltaJson, que sustituye a la grabadora JS del dashboard.
+    /// Publica ApexDashPlugin.VueltaJson, que sustituye a la grabadora JS del dashboard, y el nombre
+    /// y dorsal de la pantalla de espera (ApexDashPlugin.Nombre y .Dorsal) y el color de tema (.Color).
     /// OJO: el nombre de la clase es el prefijo de la propiedad; grabadora_vueltas.js depende de el.
     /// </summary>
     [PluginName("Apex Dash")]
@@ -61,6 +62,12 @@ namespace ApexDash
             mojado = LeerMojado;
             this.AddAction("BorrarReferencia", (a, b) => BorrarReferencia());
             this.AttachDelegate("VueltaJson", () => vueltaJson);
+            // pantalla de espera del dashboard
+            this.AttachDelegate("Nombre", () => Ajustes.Nombre ?? "");
+            this.AttachDelegate("Dorsal", () => Ajustes.Dorsal ?? "");
+            // color de acento de todo el dashboard (null = el original)
+            this.AttachDelegate("Color", () => Tema.De(Ajustes.Tema).Color);
+            this.AttachDelegate("ColorOscuro", () => Tema.De(Ajustes.Tema).ColorOscuro);
             SimHub.Logging.Current.Info("Apex Dash: plugin iniciado");
         }
 

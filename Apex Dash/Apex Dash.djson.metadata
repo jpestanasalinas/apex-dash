@@ -3,7 +3,7 @@
   "Title": "Apex Dash",
   "Description": "Dashboard propio para iRacing y AC EVO",
   "Author": null,
-  "ScreenCount": 13.0,
+  "ScreenCount": 14.0,
   "InGameScreensIndexs": [
     0,
     1,
@@ -11,10 +11,7 @@
     3
   ],
   "IdleScreensIndexs": [
-    0,
-    1,
-    2,
-    3
+    13
   ],
   "MainPreviewIndex": 0,
   "IsOverlay": false,
