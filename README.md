@@ -27,7 +27,7 @@ La pantalla principal durante la conducción.
 - **Sectores:** bajo el delta, una barra por sector del circuito: morado si es la mejor de la sesión en tu clase, verde si es tu mejor y amarillo si es más lento. El sector en curso aparece en gris y los pendientes muestran, atenuado, el color de la vuelta anterior.
 - **Centro:** marcha, velocidad y RPM.
 - **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa; con el [plugin](#plugin-de-simhub-opcional) puedes elegir cuáles salen, también en el derecho):
-  1. Gap con el coche de delante y el de detrás.
+  1. Gap con el coche de delante y el de detrás, cada uno en una tarjeta con el nombre del piloto, la clase de su coche (con su color) y su licencia con el Safety Rating (solo en iRacing).
   2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating, logo de la marca del coche y gap. Si otro coche tiene bandera negra, de avería o está descalificado, su tarjeta se rodea del color de la bandera (blanco, naranja o rojo) y junto al iRating sale una etiqueta con el icono. Licencia, SR, iRating y banderas solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
   3. Tiempos: predicha, última y mejor.
 

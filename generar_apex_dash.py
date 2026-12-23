@@ -326,17 +326,6 @@ def class_color_js(prop):
             f" const p = [{pal}]; return p[h % p.length];")
 
 
-def left_gaps(l, t, w, h):
-    it = []
-    rows = [("Gap delante", "GAP DELANTE", "DriverAhead_00"), ("Gap detras", "GAP DETRAS", "DriverBehind_00")]
-    ch = (h - 10) / 2
-    for i, (n, lab, slot) in enumerate(rows):
-        e = f"isnull([{P}{slot}_Gap],0)"
-        it += cell(n, l, t + i * (ch + 10), w, ch, lab,
-                   f"if({e} = 0, '--', format({e}, '0.0;0.0'))", size=72)
-    return it
-
-
 LAPPED = "#FF4C9BFF"    # relative: doblados (una vuelta o mas por detras)
 LAPPING = "#FFFFA02E"   # relative: te van a doblar (una vuelta o mas por delante)
 
@@ -406,13 +395,12 @@ REL_FLAGS = {"black": ("#FF050607", "#FFF2F4F6", "#FF000000", "NEGRA"),
              "dq": ("#FF250E14", "#FFFF3B55", "#FFFFFFFF", "DQ")}
 
 
-def left_relative(l, t, w, h):
-    """Una tarjeta por coche: posicion, nombre y dorsal, licencia+SR e iRating, y gap."""
-    # las medidas estan en pixeles reales del panel; X/Y las pasan a coordenadas de diseno
+def panel_px(l, w):
+    """Para maquetar un panel izquierdo de Carrera en pixeles reales: X e Y los pasan a coordenadas
+    de diseno, y box, txt y bind crean elementos con esas medidas."""
     kb = (700 - (24 + TOP_ROW + 10)) / (700 - 184)   # escala vertical de remap_race_rows()
     X = lambda px: l + px / SX
     Y = lambda px: px / kb
-    wp = w * SX
 
     def box(name, px, y, pw, ph, bg, radius=6):
         return rect(name, X(px), y, pw / SX, Y(ph), bg=bg, radius=radius)
@@ -428,6 +416,74 @@ def left_relative(l, t, w, h):
             e.setdefault("Bindings", {})[k] = js(v)
         return e
 
+    return X, Y, box, txt, bind
+
+
+def rel_data_js(slot):
+    """Deja en `d` los datos de apxrel del coche (slot None = el jugador)."""
+    return (f"const v = String($prop('variable.apxrel') || '');"
+            f" const d = v ? JSON.parse(v)['{slot or 'me'}'] : {{num: '', l: '', s: '', r: ''}};")
+
+
+def license_badge(name, box, txt, bind, data, px, top, y, Y, k=1.0):
+    """Licencia en dos tonos: letra sobre su color y SR sobre gris (66 x 17 px por k). Sin licencia no se ve."""
+    has_lic = f"{data} return d.l !== '';"
+    lic_bg = json.dumps({k: v[0] for k, v in LICENSES.items()})
+    lic_ink = json.dumps({k: v[1] for k, v in LICENSES.items()})
+    return [bind(box(name + " sr bg", px, y + Y(top), 66 * k, 17 * k, "#FF2A323D", radius=4), Visible=has_lic),
+            bind(box(name + " lic bg", px, y + Y(top), 21 * k, 17 * k, "#FF2A323D", radius=4), Visible=has_lic,
+                 BackgroundColor=f"{data} return ({lic_bg})[d.l] || '#FF2A323D';")]
+
+
+GAP_NAME_MAX = 21                   # letras del nombre en las tarjetas de gap
+
+
+def left_gaps(l, t, w, h):
+    """Dos tarjetas (coche de delante y de detras): clase, gap, nombre y licencia+SR."""
+    X, Y, box, txt, bind = panel_px(l, w)
+    wp = w * SX
+    it = []
+    cards = [("Gap delante", "GAP DELANTE", "DriverAhead_00"), ("Gap detras", "GAP DETRAS", "DriverBehind_00")]
+    ch = (h - 10) / 2
+    hp = ch / Y(1)                  # alto de la tarjeta en pixeles
+    for i, (n, lab, slot) in enumerate(cards):
+        y = t + i * (ch + 10)
+        s_ = P + slot
+        name = f"String($prop('{s_}_Name') || '')"
+        shown = f"return {name} !== '';"
+        it.append(rect(n + " bg", l, y, w, ch))
+        it.append(label(n + " lbl", l, y + 6, w, lab))
+
+        # clase del coche, con el mismo color que en el relative
+        klass = f"String($prop('{s_}_CarClass') || '')"
+        has_class = f"return {name} !== '' && {klass} !== '';"
+        it.append(bind(box(n + " clase bg", 14, y + Y(8), 112, 24, "#FF2A323D"),
+                       Visible=has_class, BackgroundColor=class_color_js(f"{s_}_CarClass")))
+        it.append(bind(txt(n + " clase", 14, 20, 112, 15, y, f"return {klass}.substring(0, 12);",
+                           color="#FF000000"), Visible=has_class))
+
+        e = f"isnull([{s_}_Gap],0)"
+        it.append(text(n, l, y + Y(34), w, Y(hp - 80), 72, bold=True,
+                       expr=f"if({e} = 0, '--', format({e}, '0.0;0.0'))"))
+
+        short = (f"const nm = {name}; return nm.length > {GAP_NAME_MAX}"
+                 f" ? nm.substring(0, {GAP_NAME_MAX - 1}) + '\\u2026' : nm;")
+        it.append(txt(n + " nombre", 14, hp - 24, wp - 140, 28, y, short, align=0))
+
+        data = rel_data_js(slot)
+        lic_ink = json.dumps({k: v[1] for k, v in LICENSES.items()})
+        it += license_badge(n, box, txt, bind, data, wp - 113, hp - 40, y, Y, k=1.5)
+        it.append(bind(txt(n + " lic", wp - 113, hp - 27, 32, 21, y, f"{data} return d.l;"),
+                       TextColor=f"{data} return ({lic_ink})[d.l] || '{WHITE}';"))
+        it.append(txt(n + " sr", wp - 81, hp - 27, 67, 19, y, f"{data} return d.s;", color="#FFE6EAEE"))
+    return it
+
+
+def left_relative(l, t, w, h):
+    """Una tarjeta por coche: posicion, nombre y dorsal, licencia+SR e iRating, y gap."""
+    X, Y, box, txt, bind = panel_px(l, w)
+    wp = w * SX
+
     it = [rect("Rel bg", l, t, w, h, bg="#FF0B0E12", radius=12),
           text("Rel titulo", X(16), t + Y(5), 160 / SX, Y(24), 15, static="RELATIVE", color=ACCENT,
                align=0, bold=True)]
@@ -439,8 +495,7 @@ def left_relative(l, t, w, h):
         y = t + top + i * (rh + gap)
         me = slot is None
         r = f"Rel {i}"
-        data = (f"const v = String($prop('variable.apxrel') || '');"
-                f" const d = v ? JSON.parse(v)['{slot or 'me'}'] : {{num: '', l: '', s: '', r: ''}};")
+        data = rel_data_js(slot)
         if me:
             name = "'TU'"
             shown = "return true;"
@@ -479,13 +534,8 @@ def left_relative(l, t, w, h):
         bind(num, Left=f"return {X(72) * SX} + Math.min(String({name}).length, {REL_NAME_MAX}) * {REL_CHAR} + 10;")
         it.append(num)
 
-        # licencia en dos tonos: letra sobre su color y SR sobre gris
-        has_lic = f"{data} return d.l !== '';"
-        lic_bg = json.dumps({k: v[0] for k, v in LICENSES.items()})
+        it += license_badge(r, box, txt, bind, data, 72, 31, y, Y)
         lic_ink = json.dumps({k: v[1] for k, v in LICENSES.items()})
-        it.append(bind(box(r + " sr bg", 72, y + Y(31), 66, 17, "#FF2A323D", radius=4), Visible=has_lic))
-        it.append(bind(box(r + " lic bg", 72, y + Y(31), 21, 17, "#FF2A323D", radius=4), Visible=has_lic,
-                       BackgroundColor=f"{data} return ({lic_bg})[d.l] || '#FF2A323D';"))
         it.append(bind(txt(r + " lic", 72, 39.5, 21, 14, y, f"{data} return d.l;"),
                        TextColor=f"{data} return ({lic_ink})[d.l] || '{WHITE}';"))
         it.append(txt(r + " sr", 93, 39.5, 45, 13, y, f"{data} return d.s;", color="#FFE6EAEE"))

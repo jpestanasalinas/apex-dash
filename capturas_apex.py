@@ -41,10 +41,25 @@ def valor(d, cx, cy, texto, size, color=WHITE):
 
 
 def gaps():
-    img = recorte("carrera", IZQUIERDA)
+    ancho, alto = IZQUIERDA[2] - IZQUIERDA[0], IZQUIERDA[3] - IZQUIERDA[1]
+    img = Image.new("RGB", (ancho, alto), "#000000")
     d = ImageDraw.Draw(img)
-    valor(d, 262, 120, "0.8", 80)
-    valor(d, 262, 343, "1.4", 80)
+    tarjetas = [("GAP DELANTE", "0.8", "M. Fernandez", "GT3", "#FF9100", "A", "3.42", "#1C7ED6", WHITE),
+                ("GAP DETRAS", "1.4", "Ana Ruiz", "GTP", "#B388FF", "C", "2.18", "#FCC419", "#000000")]
+    h = (alto - 11) // 2
+    for i, (lab, gap, nombre, clase, color, lic, sr, fondo, tinta) in enumerate(tarjetas):
+        y = i * (h + 11)
+        d.rounded_rectangle((0, y, ancho - 1, y + h), radius=8, fill=PANEL)
+        d.text((ancho / 2, y + 24), lab, font=fuente(20), fill=LABEL, anchor="mm")
+        d.rounded_rectangle((14, y + 8, 126, y + 32), radius=6, fill=color)
+        d.text((70, y + 20), clase, font=fuente(15), fill="#000000", anchor="mm")
+        d.text((ancho / 2, y + 98), gap, font=fuente(72), fill=WHITE, anchor="mm")
+        d.text((14, y + h - 24), nombre, font=fuente(28), fill=WHITE, anchor="lm")
+        x, ly = ancho - 113, y + h - 40
+        d.rounded_rectangle((x, ly, x + 99, ly + 26), radius=4, fill="#2A323D")
+        d.rounded_rectangle((x, ly, x + 32, ly + 26), radius=4, fill=fondo)
+        d.text((x + 16, ly + 13), lic, font=fuente(21), fill=tinta, anchor="mm")
+        d.text((x + 65, ly + 13), sr, font=fuente(19), fill=WHITE, anchor="mm")
     return img
 
 
