@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>ApexDashPlugin</AssemblyName>
     <RootNamespace>ApexDash</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <DebugType>none</DebugType>
     <SimHub>$(SIMHUB_INSTALL_PATH)</SimHub>
     <SimHub Condition="'$(SimHub)' == ''">C:\Program Files (x86)\SimHub\</SimHub>

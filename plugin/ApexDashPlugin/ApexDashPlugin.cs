@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.IO;
 using ApexDash.Core;
 using GameReaderCommon;
 using SimHub.Plugins;
@@ -22,8 +23,12 @@ namespace ApexDash
             "DataCorePlugin.GameRawData.IncidentPoints",
         };
 
+        private const string PropMojado = "DataCorePlugin.GameRawData.Telemetry.WeatherDeclaredWet";   // solo iRacing
+
         private GrabadoraVueltas grabadora;
+        private AlmacenReferencias almacen;
         private Func<double?> incidentes;
+        private Func<bool> mojado;
 
         // null = sin plugin a efectos del dashboard, que vuelve a su propia grabadora
         private volatile string vueltaJson;
@@ -32,8 +37,14 @@ namespace ApexDash
 
         public void Init(PluginManager pluginManager)
         {
-            grabadora = new GrabadoraVueltas();
+            // SimHub da la ruta relativa a su carpeta
+            string carpeta = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                                          pluginManager.GetCommonStoragePath("ApexDash", "Referencias"));
+            almacen = new AlmacenReferencias(carpeta, (texto, e) => SimHub.Logging.Current.Error("Apex Dash: " + texto, e));
+            grabadora = new GrabadoraVueltas(almacen);
             incidentes = LeerIncidentes;
+            mojado = LeerMojado;
+            this.AddAction("BorrarReferencia", (a, b) => grabadora?.BorrarReferencia());
             this.AttachDelegate("VueltaJson", () => vueltaJson);
             SimHub.Logging.Current.Info("Apex Dash: plugin iniciado");
         }
@@ -62,7 +73,12 @@ namespace ApexDash
                     Abs = d.ABSActive > 0,
                     Tc = d.TCActive > 0,
                     LongitudPista = d.TrackLength,
+                    Anulada = !d.IsLapValid,
+                    Juego = data.GameName,
+                    Circuito = string.IsNullOrEmpty(d.TrackIdWithConfig) ? d.TrackNameWithConfig : d.TrackIdWithConfig,
+                    Coche = string.IsNullOrEmpty(d.CarId) ? d.CarModel : d.CarId,
                     Incidentes = incidentes,
+                    Mojado = mojado,
                 });
             }
             catch (Exception e)
@@ -74,8 +90,12 @@ namespace ApexDash
             }
         }
 
-        public void End(PluginManager pluginManager)
+        public void End(PluginManager pluginManager) => almacen?.Cerrar();
+
+        private bool LeerMojado()
         {
+            var v = PluginManager.GetPropertyValue(PropMojado);
+            return v is bool b ? b : v is IConvertible && Convert.ToString(v, CultureInfo.InvariantCulture) == "1";
         }
 
         private double? LeerIncidentes()

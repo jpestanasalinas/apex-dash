@@ -13,6 +13,9 @@ namespace ApexDash.Tests
         public bool SinCronometro, EnPorcentaje, SinCurvas, SinIncidentes;
         public HashSet<int> SinTiempo = new HashSet<int>();
         public HashSet<int> ConIncidente = new HashSet<int>();
+        public HashSet<int> Anuladas = new HashSet<int>();
+        public string Circuito, Coche;           // null = el juego no los da
+        public Func<bool> Mojado;
         public int VueltaABoxes = -1;            // en esa vuelta el coche salta a meta sin que cuente
         public int SaltoEnVuelta = -1;           // en esa vuelta faltan datos del 30 % de la pista
         public int SesionNuevaTras = -1;
@@ -60,6 +63,9 @@ namespace ApexDash.Tests
                         TiempoActual = o.SinCronometro ? 0 : Tiempo.Segundos(TimeSpan.FromMilliseconds(ahora - inicioVuelta)),
                         UltimaVuelta = oficial, Abs = freno > 45 && azar.NextDouble() < 0.5,
                         Tc = pend > 1 && azar.NextDouble() < 0.25, LongitudPista = o.Longitud,
+                        // la anulacion llega a media vuelta y dura hasta un poco despues de meta
+                        Anulada = (o.Anuladas.Contains(v) && pos > 0.4) || (o.Anuladas.Contains(v - 1) && pos < 0.01),
+                        Juego = "Prueba", Circuito = o.Circuito, Coche = o.Coche, Mojado = o.Mojado,
                         Incidentes = () => o.SinIncidentes ? (double?)null : inc,
                     });
                     ahora += o.PasoMs + azar.Next(0, 4);

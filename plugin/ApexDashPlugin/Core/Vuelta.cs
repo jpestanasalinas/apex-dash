@@ -15,11 +15,14 @@ namespace ApexDash.Core
         public readonly long InicioMs;
         public readonly double? Incidentes;
         public readonly bool Completa;     // empezo en meta
+        public readonly bool Mojado;       // al empezarla
+        public bool Anulada;
 
-        public VueltaEnCurso(long ahoraMs, double? incidentes, bool completa)
+        public VueltaEnCurso(Muestra m, bool completa)
         {
-            InicioMs = ahoraMs;
-            Incidentes = incidentes;
+            InicioMs = m.AhoraMs;
+            Incidentes = m.Incidentes?.Invoke();
+            Mojado = m.Mojado?.Invoke() ?? false;
             Completa = completa;
         }
 

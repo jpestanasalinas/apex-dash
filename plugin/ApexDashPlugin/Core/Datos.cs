@@ -14,11 +14,16 @@ namespace ApexDash.Core
         public double TiempoActual, UltimaVuelta;   // segundos; 0 = sin tiempo
         public bool Abs, Tc;
         public double LongitudPista;     // metros; 0 = desconocida
+        public bool Anulada;             // el juego ha invalidado la vuelta en curso
+        public string Juego, Circuito, Coche;   // vacio = todavia desconocido
         public Func<double?> Incidentes; // solo se consulta al empezar y al cerrar una vuelta
+        public Func<bool> Mojado;        // igual; null = el juego no lo dice
     }
 
     public static class Tiempo
     {
+        public static string Texto(double s) => TimeSpan.FromSeconds(s).ToString(@"m\:ss\.fff");
+
         /// <summary>Segundos de un tiempo de SimHub; los negativos significan "sin tiempo".</summary>
         public static double Segundos(TimeSpan t)
         {

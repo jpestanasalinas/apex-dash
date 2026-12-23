@@ -23,6 +23,7 @@ namespace ApexDash.Tests
             ["sin tiempo oficial"] = new Opciones { Semilla = 4, SinTiempo = { 1, 3 } },
             ["nunca hay tiempo"] = new Opciones { Semilla = 5, SinTiempo = { 0, 1, 2, 3, 4, 5 } },
             ["incidentes"] = new Opciones { Semilla = 6, ConIncidente = { 1, 2, 4 } },
+            ["anuladas por el juego"] = new Opciones { Semilla = 16, Anuladas = { 1, 3 } },
             ["vuelta a boxes"] = new Opciones { Semilla = 7, VueltaABoxes = 2 },
             ["boxes en la primera"] = new Opciones { Semilla = 8, VueltaABoxes = 1, Vueltas = 3 },
             ["faltan datos"] = new Opciones { Semilla = 9, SaltoEnVuelta = 1, Vueltas = 3 },

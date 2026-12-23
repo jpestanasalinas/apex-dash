@@ -6,7 +6,7 @@
 //    referencia curva a curva (tiempo, paso por curva, punto de frenada, gas, ABS y TC).
 // El tiempo de cada vuelta se cronometra aqui (cruce de meta interpolado), asi que tambien se analizan
 // las vueltas que el juego invalida y deja sin tiempo. Una vuelta es NO VALIDA si el juego no le da
-// tiempo oficial o si sumas incidentes en ella. La referencia es la mejor vuelta valida; si aun no
+// tiempo oficial o la anula, o si sumas incidentes en ella. La referencia es la mejor vuelta valida; si aun no
 // hay ninguna, la mejor no valida.
 // Devuelve un JSON {l, b, lt, bt, lv, bv, e, st}, o solo {st} (estado) si aun no hay ninguna vuelta.
 //
@@ -234,7 +234,7 @@ if (r.pend && !r.pend.ok) {
   if ((lt > 0 && lt !== p.prevLT) || now - p.since > 3000) {
     const T = official ? lt : p.own;
     const inc = incidents(), dInc = (inc !== undefined && p.inc0 !== undefined) ? inc - p.inc0 : 0;
-    const why = !official ? 'SIN TIEMPO' : dInc > 0 ? '+' + dInc + 'x' : '';
+    const why = !official ? 'SIN TIEMPO' : dInc > 0 ? '+' + dInc + 'x' : p.data.anulada ? 'ANULADA' : '';
     const ch = chartData(p.data);
     let st = '';
     r.last = ch; r.lastT = T; r.lastV = !why; r.msg = '';
@@ -265,6 +265,8 @@ const ct = clt > 0 ? clt : (now - c.t0) / 1000;
 if (c.tm[i] < 0) c.tm[i] = ct;
 r.pv = { pct: pct, t: ct, wall: now };
 c.n[i]++;
+// nada mas cruzar meta el juego aun puede dar el estado de la vuelta anterior
+if (pct > 0.05 && $prop(G + 'IsLapValid') === false) c.anulada = true;
 if (on($prop(G + 'ABSActive'))) c.a[i]++;
 if (on($prop(G + 'TCActive'))) c.c[i]++;
 return result(r.pend ? 'Analizando la vuelta...' : c.full ? 'Grabando la vuelta: ' + Math.floor(pct * 100) + '%'

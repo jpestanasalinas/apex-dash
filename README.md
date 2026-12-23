@@ -56,7 +56,7 @@ Pantalla con cinco pestañas táctiles en la barra lateral. Al llegar desde la r
 - **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, marca del coche, piloto, licencia con su Safety Rating, iRating, última y mejor vuelta y gap al líder.
 - **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
 - **Sesión:** circuito, tipo de sesión, tiempo restante, posición, temperaturas de pista y aire, mejores vueltas y resumen de combustible.
-- **Ingeniero:** al cerrar cada vuelta detecta las curvas por los mínimos de velocidad y compara la última vuelta con tu mejor vuelta anterior, curva a curva: tiempo perdido o ganado, velocidad mínima, punto de frenada y de gas a fondo (en metros), y cuánto actúan el ABS en la frenada y el TC en la salida. Ordena las curvas de la que más tiempo pierde a la que menos y da un consejo para cada una. Los porcentajes de ABS y TC dependen de que el juego publique cuándo actúan. El tiempo de cada vuelta lo cronometra el propio dashboard, así que también se analizan las vueltas que el juego invalida (salidas de pista); se marcan como **NO VALIDA** si el juego no les da tiempo oficial o si sumas incidentes, y solo sirven de referencia mientras no tengas ninguna vuelta válida.
+- **Ingeniero:** al cerrar cada vuelta detecta las curvas por los mínimos de velocidad y compara la última vuelta con tu mejor vuelta anterior, curva a curva: tiempo perdido o ganado, velocidad mínima, punto de frenada y de gas a fondo (en metros), y cuánto actúan el ABS en la frenada y el TC en la salida. Ordena las curvas de la que más tiempo pierde a la que menos y da un consejo para cada una. Los porcentajes de ABS y TC dependen de que el juego publique cuándo actúan. El tiempo de cada vuelta lo cronometra el propio dashboard, así que también se analizan las vueltas que el juego invalida (salidas de pista); se marcan como **NO VALIDA** si el juego no les da tiempo oficial o las anula, o si sumas incidentes, y solo sirven de referencia mientras no tengas ninguna vuelta válida.
 - **Meteo:** temperaturas de aire y asfalto, lluvia, estado de la pista, cielo, viento, humedad y si la sesión está declarada en mojado, más su evolución (al entrar, hace 20 y 10 minutos y ahora). **No es una previsión:** ni el SDK de iRacing ni AC EVO la publican. Lluvia, pista, cielo, viento, humedad y neumáticos solo salen en iRacing.
 
 ### Neumáticos
@@ -79,7 +79,14 @@ Combustible restante, consumo medio y de la última vuelta, vueltas que da el de
 
 ## Plugin de SimHub (opcional)
 
-El plugin graba y analiza las vueltas (telemetría y pestaña Ingeniero) aunque no haya ningún dashboard abierto. Si no está instalado, el dashboard usa su propia grabadora y todo funciona igual.
+El plugin graba y analiza las vueltas (telemetría y pestaña Ingeniero) aunque no haya ningún dashboard abierto. Si no está instalado, el dashboard usa su propia grabadora, que olvida tu mejor vuelta al empezar otra sesión.
+
+Con el plugin, **tu mejor vuelta válida se guarda** y sirve de referencia en las sesiones siguientes, así que ya la primera vuelta se compara con ella:
+
+- Hay una por juego, circuito (con su variante) y coche. En iRacing, además, una para seco y otra para mojado, según si la sesión está declarada en mojado.
+- Mientras no completas una vuelta, la pestaña Ingeniero indica el tiempo de la referencia guardada.
+- Para empezar de cero con un circuito y coche, asigna un botón a la acción `ApexDashPlugin.BorrarReferencia` en **Controls and events**. Borra la de seco y la de mojado, y deja una copia `.bak`.
+- Se guardan en `PluginsData\Common\ApexDash\Referencias`, dentro de la carpeta de SimHub.
 
 1. Cierra SimHub.
 2. Copia [`plugin/dist/ApexDashPlugin.dll`](plugin/dist/ApexDashPlugin.dll) a la carpeta de SimHub (`C:\Program Files (x86)\SimHub`; Windows pedirá permisos de administrador).
@@ -94,7 +101,7 @@ Para compilarlo hace falta el [SDK de .NET](https://dotnet.microsoft.com/downloa
 dotnet build plugin/ApexDashPlugin -c Release
 ```
 
-Los tests comparan el plugin con `grabadora_vueltas.js` sobre vueltas simuladas:
+Los tests comparan el plugin con `grabadora_vueltas.js` sobre vueltas simuladas y prueban la referencia guardada:
 
 ```powershell
 dotnet test plugin/ApexDash.Tests

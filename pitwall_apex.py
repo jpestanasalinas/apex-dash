@@ -354,7 +354,7 @@ def tab_engineer():
     dyn = {
         "REFERENCIA": ("return e && e.rt && !e.rv ? 'REF. NO VALIDA' : 'REFERENCIA';",
                        f"return e && e.rt && !e.rv ? '{YELLOW}' : '{LABEL}';"),
-        "ULTIMA": ("return e && !e.lv ? 'NO VALIDA' + (e.why && e.why !== 'SIN TIEMPO' ? ' ' + e.why : '') : 'ULTIMA';",
+        "ULTIMA": ("return e && !e.lv ? 'NO VALIDA' + (e.why && e.why[0] === '+' ? ' ' + e.why : '') : 'ULTIMA';",
                    f"return e && !e.lv ? '{RED}' : '{LABEL}';"),
     }
     for i, (lab, body, col) in enumerate(cells):

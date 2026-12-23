@@ -56,6 +56,7 @@ namespace ApexDash.Tests
                 case G + "LastLapTime": return m.UltimaVuelta;
                 case G + "ABSActive": return m.Abs ? 1 : 0;
                 case G + "TCActive": return m.Tc ? 1 : 0;
+                case G + "IsLapValid": return !m.Anulada;
                 case G + "TrackLength": return m.LongitudPista;
                 case "DataCorePlugin.GameRawData.Telemetry.PlayerCarMyIncidentCount": return m.Incidentes();
                 default: return null;
