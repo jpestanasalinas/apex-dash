@@ -28,7 +28,7 @@ La pantalla principal durante la conducción.
   2. Mapa del circuito con la posición de los coches. Lo dibuja SimHub, así que solo aparece cuando tiene el trazado del circuito.
 - **Fila inferior:** TC, ABS, reparto de frenada y mapa motor (TC y ABS se iluminan cuando actúan); combustible, consumo medio y vueltas restantes.
 - **Aviso de ajustes:** al cambiar TC, ABS, reparto de frenada o mapa motor, el panel izquierdo muestra en grande durante 2,5 s el ajuste, su valor nuevo y si sube o baja, y la celda correspondiente se rellena con el mismo color.
-- **Marco de bandera:** el borde de la pantalla toma el color de la bandera activa (verde, amarilla, azul, blanca, negra, a cuadros).
+- **Aviso de bandera:** un cartel parpadeante, como el del pit limiter, con el color de la bandera activa (verde, amarilla, azul, blanca, negra, a cuadros).
 - Aviso parpadeante de **PIT LIMITER**.
 
 ### Pitwall

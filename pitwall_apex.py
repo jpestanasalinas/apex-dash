@@ -2,7 +2,7 @@
 # Cada pestaña es una pantalla; la barra superior salta entre ellas.
 import generar_apex_dash as g
 from generar_apex_dash import (G, C, P, PANEL, LABEL, WHITE, ACCENT, GREEN, RED, YELLOW,
-                               rect, text, label, cell, chart, js, goto_button, flag_frame, laptime_behavior,
+                               rect, text, label, cell, chart, js, goto_button, flag_overlay, laptime_behavior,
                                FUEL, LPL, FUEL_NEEDED, LAPS_LEFT_RACE)
 
 TABS = ["CLASIFICACION", "VUELTAS", "SESION", "INGENIERO", "METEO"]
@@ -438,6 +438,6 @@ def pitwall_screens(screen_fn, sids):
     """Devuelve las pantallas del pitwall (una por pestana); la primera es la que entra en la rotacion normal."""
     out = []
     for i, name in enumerate(TABS):
-        items = flag_frame() + squeeze(BUILDERS[i]()) + tab_bar(i, sids)
+        items = squeeze(BUILDERS[i]()) + tab_bar(i, sids) + flag_overlay()
         out.append(screen_fn(f"Pitwall - {name.title()}", items, 1, sid=sids[i], ingame=(i == 0)))
     return out

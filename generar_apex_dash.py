@@ -102,21 +102,41 @@ FUEL = f"isnull([{G}Fuel],0)"
 FUEL_NEEDED = f"({LAPS_LEFT_RACE} + 1) * {LPL} - {FUEL}"  # +1 vuelta de margen
 
 
-def flag_color():
-    return (f"if(isnull([{G}Flag_Checkered],0) = 1, '#FFBDBDBD', "
-            f"if(isnull([{G}Flag_Black],0) = 1, '#FFFFFFFF', "
-            f"if(isnull([{G}Flag_Yellow],0) = 1, '{YELLOW}', "
-            f"if(isnull([{G}Flag_Blue],0) = 1, '#FF2979FF', "
-            f"if(isnull([{G}Flag_White],0) = 1, '#FFE0E0E0', "
-            f"if(isnull([{G}Flag_Green],0) = 1, '{GREEN}', '#00000000'))))))")
+# banderas por prioridad: (propiedad Flag_*, color del cartel)
+FLAGS = [("Checkered", "#FFBDBDBD"), ("Black", "#FF000000"), ("Yellow", YELLOW),
+         ("Blue", "#FF2979FF"), ("White", "#FFE0E0E0"), ("Green", GREEN)]
 
 
-def flag_frame():
-    c, t = flag_color(), 8
-    return [rect("Flag top", 0, 0, W, t, radius=0, bg_expr=c),
-            rect("Flag bottom", 0, H - t, W, t, radius=0, bg_expr=c),
-            rect("Flag left", 0, 0, t, H, radius=0, bg_expr=c),
-            rect("Flag right", W - t, 0, t, H, radius=0, bg_expr=c)]
+def flag_expr(values, default):
+    """Valor de la bandera activa con mas prioridad, o default si no hay ninguna."""
+    e = f"'{default}'"
+    for (prop, _), v in zip(reversed(FLAGS), reversed(values)):
+        e = f"if(isnull([{G}Flag_{prop}],0) = 1, '{v}', {e})"
+    return e
+
+
+def flag_overlay():
+    """Cartel parpadeante con la bandera activa, como el del pit limiter. Con el limitador puesto baja
+    justo debajo para no taparlo (son dos copias: cada una visible en un caso). La negra lleva un borde
+    blanco para que se distinga del fondo y la de cuadros es una imagen."""
+    shown = f"{flag_expr([1] * len(FLAGS), 0)} = '1'"
+    checkered = f"isnull([{G}Flag_Checkered],0) = 1"
+    black = f"isnull([{G}Flag_Black],0) = 1 and isnull([{G}Flag_Checkered],0) <> 1"
+    limiter = f"isnull([{G}PitLimiterOn],0)"
+    blink = "if(blink('apexflag', 400, true), 100, 55)"
+    it = []
+    for name, t, cond in (("Bandera", 194, f"{limiter} <> 1"), ("Bandera en pit", 290, f"{limiter} = 1")):
+        it.append(rect(name + " borde", 449, t - 6, 382, 102, bg=WHITE, radius=0,
+                       visible=f"{black} and {cond}", opacity=blink))
+        it.append(rect(name, 454, t, 372, 90, radius=0, bg_expr=flag_expr([c for _, c in FLAGS], "#00000000"),
+                       visible=f"{shown} and not ({checkered}) and {cond}", opacity=blink))
+        squares = image(name + " cuadros", "apex_bandera_cuadros", 454, t, 372, 90,
+                        visible=f"{checkered} and {cond}")
+        # image() no estira (es para iconos): aqui ocupa todo el cartel
+        squares.update({"Left": 454 * SX, "Width": 372 * SX})
+        squares["Bindings"]["Opacity"] = f(blink)
+        it.append(squares)
+    return it
 
 
 def shift_lights(top=14, h=34):
@@ -625,6 +645,7 @@ def race(view=0, right=0, next_left=None, next_right=None):
     it.append(text("RPM", 454, 530, 372, 36, 26, color=LABEL,
                    expr=f"format(isnull([{G}Rpms],0),'0') + ' RPM'"))
     it += pit_limiter_overlay()
+    it += flag_overlay()
     # derecha: bloque de sesion (tiempo, posicion, vueltas)
     it += triple_block("Sesion", 836, 64, 420, 110, [
         ("TIEMPO", 160, f"format(isnull([{G}SessionTimeLeft],'00:00:00'), 'hh\\\\:mm\\\\:ss')", None),
@@ -666,7 +687,7 @@ def race(view=0, right=0, next_left=None, next_right=None):
     if next_right:
         it.append(goto_button("Toque panel derecho", 836, 304, 420, 266, next_right))
     remap_race_rows(it)
-    return flag_frame() + it
+    return it
 
 
 # ---------- PANTALLA 2: NEUMATICOS ----------
@@ -698,7 +719,7 @@ def wheel(name, code, l, t, left_side):
 
 
 def tyres():
-    it = flag_frame() + [title("NEUMATICOS")]
+    it = [title("NEUMATICOS")]
     it += wheel("FrontLeft", "DEL. IZQ.", 24, 110, True)
     it += wheel("FrontRight", "DEL. DCH.", 836, 110, False)
     it += wheel("RearLeft", "TRAS. IZQ.", 24, 400, True)
@@ -711,12 +732,12 @@ def tyres():
                f"if(isnull([{G}BrakeBias],0) <= 0, '--', format([{G}BrakeBias],'0.0') + '%')")
     it.append(text("Leyenda", 460, 540, 360, 130, 18, color=LABEL,
                    static="AZUL frio  VERDE ok\nAMARILLO alto  ROJO muy alto"))
-    return it
+    return it + flag_overlay()
 
 
 # ---------- PANTALLA 3: ESTRATEGIA ----------
 def strategy():
-    it = flag_frame() + [title("ESTRATEGIA")]
+    it = [title("ESTRATEGIA")]
     cw = (1232 - 2 * 10) / 3
     rows = [
         [("COMBUSTIBLE", f"format({FUEL},'0.0') + ' L'", None),
@@ -736,12 +757,12 @@ def strategy():
         for c, (lab, expr, col) in enumerate(row):
             it += cell(f"E{r}{c}", 24 + c * (cw + 10), 110 + r * 200, cw, 190, lab, expr, size=36 if lab == "SESION" else 60, color_expr=col)
     it += pit_limiter_overlay()
-    return it
+    return it + flag_overlay()
 
 
 # ---------- PANTALLA 4: RELATIVOS ----------
 def relatives():
-    it = flag_frame() + [title("RELATIVOS")]
+    it = [title("RELATIVOS")]
     cols = [("POS", 24, 140, 1), ("#", 174, 140, 1), ("PILOTO", 324, 700, 0), ("GAP", 1034, 222, 2)]
     for n, l, w, a in cols:
         it.append(label("Cab " + n, l + 10, 104, w - 20, n, align=a))

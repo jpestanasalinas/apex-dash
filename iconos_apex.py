@@ -60,6 +60,16 @@ def engine(color):
     return _finish(im)
 
 
+def checkered(w=465, h=90, side=22.5):
+    """Fondo a cuadros del cartel de bandera, al tamano real en pantalla."""
+    im = Image.new("RGBA", (w * K, h * K), "#FFFFFF"); d = ImageDraw.Draw(im); c = side * K
+    for row in range(round(h / side)):
+        for col in range(int(w / side) + 1):
+            if (row + col) % 2:
+                d.rectangle([col * c, row * c, (col + 1) * c - 1, (row + 1) * c - 1], fill="#000000")
+    return im.resize((w, h), Image.LANCZOS)
+
+
 def all_icons(colors):
     """Devuelve {nombre: bytes_png} para cada icono y estado."""
     out = {}
@@ -71,4 +81,5 @@ def all_icons(colors):
     }
     for name, (fn, col) in specs.items():
         buf = io.BytesIO(); fn(col).save(buf, "PNG", optimize=True); out[name] = buf.getvalue()
+    buf = io.BytesIO(); checkered().save(buf, "PNG", optimize=True); out["apex_bandera_cuadros"] = buf.getvalue()
     return out
