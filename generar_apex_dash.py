@@ -228,7 +228,7 @@ def track_map(l, t, w, h):
 
 
 # vistas del panel inferior derecho de Carrera (se alternan tocando)
-RIGHT_VIEWS = [pedal_traces, track_map]
+RIGHT_VIEWS = [("pedales", pedal_traces), ("mapa", track_map)]
 
 
 def triple_block(name, l, t, w, h, items, size=30):
@@ -324,16 +324,6 @@ def class_color_js(prop):
     return (f"const c = $prop('{prop}'); if (c === null || c === undefined || c === '') return '#00000000';"
             f" const s = String(c); let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;"
             f" const p = [{pal}]; return p[h % p.length];")
-
-
-def page_dots(l, t, w, view, n=3):
-    it = []
-    for i in range(n):
-        dot = rect(f"Punto {i}", l + w - 18 - (n - 1 - i) * 16, t + 12, 8, 8, radius=4,
-                   bg=ACCENT if i == view else "#FF3A424D")
-        dot["Width"] = 8.0  # circulos, sin estirar
-        it.append(dot)
-    return it
 
 
 def left_gaps(l, t, w, h):
@@ -546,7 +536,7 @@ def left_times(l, t, w, h):
     return it
 
 
-LEFT_VIEWS = [left_gaps, left_relative, left_times]
+LEFT_VIEWS = [("gaps", left_gaps), ("relative", left_relative), ("tiempos", left_times)]
 
 
 def incident_block(l, t, w, h):
@@ -703,6 +693,58 @@ def adjust_highlight(key, l, t, w, h):
             js_text(f"Aviso {key} valor", l, t + 34, w, h - 40, 56, f"{JS_ADJ} return a[1] || '';", shown)]
 
 
+# ---------- vistas de los paneles tactiles de Carrera ----------
+# El panel del plugin deja ocultar vistas (ApexDashPlugin.Ocultas: claves separadas por comas; sin plugin
+# se ven todas). Por eso la pantalla numero `pos` de un lado no muestra una vista fija, sino la que hace
+# `pos` entre las elegidas.
+def views_js(views):
+    """Deja en `on` las claves de las vistas elegidas (todas si no queda ninguna)."""
+    keys = json.dumps([k for k, _ in views]).replace('"', "'")
+    return ("const o = ',' + ($prop('ApexDashPlugin.Ocultas') || '') + ',';"
+            f" let on = {keys}.filter(k => o.indexOf(',' + k + ',') < 0); if (!on.length) on = {keys};")
+
+
+def show_if(items, pre, cond):
+    """Anade una condicion de visibilidad (JS) a la que ya tuviera cada elemento."""
+    for it in items:
+        old = it.get("Bindings", {}).get("Visible")
+        expr = f"{pre} return {cond};"
+        if old:
+            assert old["Formula"]["Interpreter"] == 1, it["Name"]  # solo se pueden combinar formulas JS
+            expr = f"{pre} if (!({cond})) return false; return (function(){{ {old['Formula']['Expression']} }})();"
+        it.setdefault("Bindings", {})["Visible"] = js(expr)
+    return items
+
+
+def swap_panel(views, pos, l, t, w, h):
+    """Todas las vistas de un panel, visible solo la que toca, y sus puntos de pagina."""
+    pre, cur = views_js(views), f"Math.min({pos}, on.length - 1)"
+    it = []
+    for key, view in views:
+        it += show_if(view(l, t, w, h), pre, f"on[{cur}] === '{key}'")
+    for i in range(len(views)):
+        dot = rect(f"Punto {i}", l, t + 12, 8, 8, radius=4)
+        dot["Width"] = 8.0  # circulos, sin estirar
+        dot["Bindings"] = {
+            "Visible": js(f"{pre} return on.length > 1 && {i} < on.length;"),
+            "Left": js(f"{pre} return ({l + w - 18} - (on.length - 1 - {i}) * 16) * {SX};"),
+            "BackgroundColor": js(f"{pre} return {i} === {cur} ? '{ACCENT}' : '#FF3A424D';"),
+        }
+        it.append(dot)
+    return it
+
+
+def swap_buttons(name, views, pos, l, t, w, h, targets):
+    """Zona tactil del panel: pasa a la siguiente vista elegida o vuelve a la primera."""
+    pre = views_js(views)
+    it = []
+    if pos + 1 < len(views):
+        it += show_if([goto_button(name, l, t, w, h, targets[pos + 1])], pre, f"on.length > {pos + 1}")
+    if pos > 0:
+        it += show_if([goto_button(name + " (primera)", l, t, w, h, targets[0])], pre, f"on.length <= {pos + 1}")
+    return it
+
+
 # ---------- PANTALLA 1: CARRERA ----------
 TOP_ROW = 84  # alto real de la fila superior de Carrera (antes ~117)
 
@@ -728,15 +770,14 @@ def remap_race_rows(items):
     return items
 
 
-def race(view=0, right=0, next_left=None, next_right=None):
+def race(view, right, left_targets, right_targets):
     it = []  # sin luces de cambio: ya las tiene el volante
     # zona superior: y 64..570 ; fila inferior: y 580..700
     # izquierda: estado del coche con iconos (luces, limpia, motor)
     it += status_block(24, 64, 290, 110)
     it += incident_block(324, 64, 120, 110)
     # izquierda: panel intercambiable (toque -> siguiente vista)
-    it += LEFT_VIEWS[view](24, 184, 420, 386)
-    it += page_dots(24, 184, 420, view)
+    it += swap_panel(LEFT_VIEWS, view, 24, 184, 420, 386)
     # centro: delta arriba, marcha y velocidad debajo
     it.append(rect("Delta bg", 454, 64, 372, 82, bg_expr=f"if({DELTA} < 0, '#FF0B3D23', '#FF3D0B12')"))
     it.append(text("Delta", 454, 64, 372, 82, 64, bold=True,
@@ -763,8 +804,7 @@ def race(view=0, right=0, next_left=None, next_right=None):
     # iRating estimado y tendencia de Safety Rating, lado a lado
     it += rating_cells(836, 184, 205, 110, 10)
     # derecha abajo: panel intercambiable (pedales / mapa)
-    it += RIGHT_VIEWS[right](836, 304, 420, 266)
-    it += page_dots(836, 304, 420, right, n=len(RIGHT_VIEWS))
+    it += swap_panel(RIGHT_VIEWS, right, 836, 304, 420, 266)
     # fila inferior izquierda: TC, ABS, BB, MAP
     aids = [("TC", "TCLevel", "0"), ("ABS", "ABSLevel", "0"), ("BB", "BrakeBias", "0.0"), ("MAP", "EngineMap", "0")]
     aw = (802 - 3 * 10) / 4
@@ -789,10 +829,9 @@ def race(view=0, right=0, next_left=None, next_right=None):
     ], size=38)
     it += adjust_popup(24, 184, 420, 386)  # tapa el panel izquierdo, no la marcha ni el delta
     # reparto vertical final: fila superior baja (TOP_ROW px) y el resto para los paneles de abajo
-    if next_left:  # las zonas tactiles van encima de todo
-        it.append(goto_button("Toque panel izquierdo", 24, 184, 420, 386, next_left))
-    if next_right:
-        it.append(goto_button("Toque panel derecho", 836, 304, 420, 266, next_right))
+    # las zonas tactiles van encima de todo
+    it += swap_buttons("Toque panel izquierdo", LEFT_VIEWS, view, 24, 184, 420, 386, left_targets)
+    it += swap_buttons("Toque panel derecho", RIGHT_VIEWS, right, 836, 304, 420, 266, right_targets)
     remap_race_rows(it)
     return it
 
@@ -896,14 +935,12 @@ def relatives():
 
 
 def build(outdir):
-    # una pantalla de Carrera por cada combinacion de panel izquierdo y derecho:
+    # una pantalla de Carrera por cada combinacion de posicion del panel izquierdo y derecho:
     # cada toque cambia su panel y conserva el otro
     nl, nr = len(LEFT_VIEWS), len(RIGHT_VIEWS)
     sids = [[gid() for _ in LEFT_VIEWS] for _ in RIGHT_VIEWS]
-    left_names = ["Carrera", "Carrera - Relative", "Carrera - Tiempos"]
-    right_names = ["", " - Mapa"]
-    race_screens = [screen(left_names[v] + right_names[r],
-                           race(v, r, sids[r][(v + 1) % nl], sids[(r + 1) % nr][v]),
+    race_screens = [screen("Carrera" if (v, r) == (0, 0) else f"Carrera - {v + 1}.{r + 1}",
+                           race(v, r, sids[r], [row[v] for row in sids]),
                            0 if (v, r) == (0, 0) else 9, sid=sids[r][v], ingame=(v, r) == (0, 0))
                     for r in range(nr) for v in range(nl)]
     import pitwall_apex

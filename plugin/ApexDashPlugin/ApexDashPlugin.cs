@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Windows.Controls;
@@ -37,6 +38,9 @@ namespace ApexDash
         // null = sin plugin a efectos del dashboard, que vuelve a su propia grabadora
         private volatile string vueltaJson;
 
+        // cadena ya montada: SimHub la lee mientras el panel puede estar cambiando la lista
+        private volatile string ocultas = "";
+
         public PluginManager PluginManager { get; set; }
 
         internal Ajustes Ajustes { get; private set; } = new Ajustes();
@@ -54,6 +58,8 @@ namespace ApexDash
             almacen = new AlmacenReferencias(Path.Combine(Carpeta, "Referencias"), avisar);
             historial = new HistorialVueltas(Path.Combine(Carpeta, "Historial"), avisar);
             Ajustes = this.ReadCommonSettings("Ajustes", () => new Ajustes()) ?? new Ajustes();
+            Ajustes.Ocultas = Ajustes.Ocultas ?? new HashSet<string>();
+            ocultas = string.Join(",", Ajustes.Ocultas);
             grabadora = new GrabadoraVueltas(almacen, historial)
             {
                 SoloSesion = Ajustes.SoloSesion, GuardarHistorial = Ajustes.GuardarHistorial,
@@ -68,6 +74,8 @@ namespace ApexDash
             // color de acento de todo el dashboard (null = el original)
             this.AttachDelegate("Color", () => Tema.De(Ajustes.Tema).Color);
             this.AttachDelegate("ColorOscuro", () => Tema.De(Ajustes.Tema).ColorOscuro);
+            // vistas de los paneles de Carrera que no se muestran
+            this.AttachDelegate("Ocultas", () => ocultas);
             SimHub.Logging.Current.Info("Apex Dash: plugin iniciado");
         }
 
@@ -128,6 +136,7 @@ namespace ApexDash
         internal void AplicarAjustes()
         {
             this.SaveCommonSettings("Ajustes", Ajustes);
+            ocultas = string.Join(",", Ajustes.Ocultas);
             var g = grabadora;
             if (g == null) return;
             g.SoloSesion = Ajustes.SoloSesion;

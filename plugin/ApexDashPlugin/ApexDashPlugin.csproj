@@ -5,7 +5,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>ApexDashPlugin</AssemblyName>
     <RootNamespace>ApexDash</RootNamespace>
-    <Version>0.5.0</Version>
+    <Version>0.6.0</Version>
     <DebugType>none</DebugType>
     <UseWPF>true</UseWPF>
     <SimHub>$(SIMHUB_INSTALL_PATH)</SimHub>
@@ -20,6 +20,10 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="log4net" HintPath="$(SimHub)log4net.dll" Private="false" />
     <Reference Include="Newtonsoft.Json" HintPath="$(SimHub)Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+  <!-- capturas de las vistas de Carrera para el panel (las genera capturas_apex.py) -->
+  <ItemGroup>
+    <Resource Include="Capturas\*.png" />
   </ItemGroup>
   <!-- La DLL lista para instalar se versiona en plugin/dist -->
   <Target Name="CopiarADist" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">

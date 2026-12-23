@@ -26,7 +26,7 @@ La pantalla principal durante la conducción.
 - **Fila superior:** iconos de estado del coche (luces, limpiaparabrisas, motor apagado/contacto/arrancado), incidentes con el límite de la sesión, delta en vivo frente a la mejor vuelta, tiempo de sesión, posición y vuelta.
 - **Sectores:** bajo el delta, una barra por sector del circuito: morado si es la mejor de la sesión en tu clase, verde si es tu mejor y amarillo si es más lento. El sector en curso aparece en gris y los pendientes muestran, atenuado, el color de la vuelta anterior.
 - **Centro:** marcha, velocidad y RPM.
-- **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa):
+- **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa; con el [plugin](#plugin-de-simhub-opcional) puedes elegir cuáles salen, también en el derecho):
   1. Gap con el coche de delante y el de detrás.
   2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating, logo de la marca del coche y gap. Si otro coche tiene bandera negra, de avería o está descalificado, su tarjeta se rodea del color de la bandera (blanco, naranja o rojo) y junto al iRating sale una etiqueta con el icono. Licencia, SR, iRating y banderas solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
   3. Tiempos: predicha, última y mejor.
@@ -98,6 +98,7 @@ También guarda un **historial de vueltas** por circuito y coche (tiempo, si es 
 
 En el menú de SimHub, **Apex Dash** abre el panel del plugin, donde puedes:
 
+- en la pestaña **Pantalla de Carrera**, elegir qué vistas salen en los paneles izquierdo y derecho (al menos una por lado), con una imagen de cada una;
 - poner tu nombre y dorsal para la pantalla de espera;
 - elegir el color de tema de todo el dashboard: el cian original, gules, borgoña, púrpura, lapislázuli, verdigrís, musgo, oro viejo o cobre;
 - comparar solo con las vueltas de la sesión en lugar de con la guardada;

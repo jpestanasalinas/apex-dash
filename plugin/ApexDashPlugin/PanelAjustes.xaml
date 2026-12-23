@@ -4,62 +4,82 @@
              xmlns:styles="clr-namespace:SimHub.Plugins.Styles;assembly=SimHub.Plugins"
              xmlns:ui="clr-namespace:SimHub.Plugins.UI;assembly=SimHub.Plugins"
              TextElement.Foreground="White">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel>
-            <styles:SHSection Title="PILOTO" ShowSeparator="True">
+    <styles:SHTabControl>
+        <styles:SHTabItem Header="GENERAL">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <StackPanel Orientation="Horizontal">
-                        <StackPanel Margin="0,0,16,0">
-                            <TextBlock Margin="0,0,0,4" Text="Nombre" />
-                            <TextBox x:Name="Nombre" Width="260" MaxLength="24" LostFocus="Piloto_LostFocus" KeyDown="Piloto_KeyDown" />
-                        </StackPanel>
+                    <styles:SHSection Title="PILOTO" ShowSeparator="True">
                         <StackPanel>
-                            <TextBlock Margin="0,0,0,4" Text="Dorsal" />
-                            <TextBox x:Name="Dorsal" Width="80" MaxLength="3" LostFocus="Piloto_LostFocus" KeyDown="Piloto_KeyDown" />
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Margin="0,0,0,4" Text="Nombre" />
+                                    <TextBox x:Name="Nombre" Width="260" MaxLength="24" LostFocus="Piloto_LostFocus" KeyDown="Piloto_KeyDown" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Margin="0,0,0,4" Text="Dorsal" />
+                                    <TextBox x:Name="Dorsal" Width="80" MaxLength="3" LostFocus="Piloto_LostFocus" KeyDown="Piloto_KeyDown" />
+                                </StackPanel>
+                            </StackPanel>
+                            <TextBlock Margin="0,8,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Salen en la pantalla de espera del dashboard. Se guardan al salir del campo o al pulsar Intro. Si dejas los dos vacíos, se muestra el reloj." />
                         </StackPanel>
-                    </StackPanel>
-                    <TextBlock Margin="0,8,0,0" Opacity="0.7" TextWrapping="Wrap"
-                               Text="Salen en la pantalla de espera del dashboard. Se guardan al salir del campo o al pulsar Intro. Si dejas los dos vacíos, se muestra el reloj." />
+                    </styles:SHSection>
+                    <styles:SHSection Title="COLOR DEL TEMA" ShowSeparator="True">
+                        <StackPanel>
+                            <WrapPanel x:Name="Colores" />
+                            <TextBlock Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Cambia el color de acento de todo el dashboard. Los verdes, rojos y amarillos que avisan de algo no cambian." />
+                        </StackPanel>
+                    </styles:SHSection>
+                    <styles:SHSection Title="AJUSTES" ShowSeparator="True">
+                        <StackPanel>
+                            <styles:SHToggleCheckbox x:Name="SoloSesion" Click="Ajuste_Click"
+                                                     Content="Comparar solo con las vueltas de esta sesión" />
+                            <TextBlock Margin="0,0,0,12" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Si está desactivado, se compara con tu mejor vuelta guardada. El cambio se aplica al terminar la siguiente vuelta. La mejor se guarda en los dos casos." />
+                            <styles:SHToggleCheckbox x:Name="GuardarHistorial" Click="Ajuste_Click"
+                                                     Content="Guardar el historial de vueltas" />
+                            <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                                       Text="El consumo habitual sale del historial: sin él, no se actualiza." />
+                        </StackPanel>
+                    </styles:SHSection>
+                    <styles:SHSection Title="CIRCUITO Y COCHE ACTUALES" ShowSeparator="True">
+                        <StackPanel>
+                            <TextBlock x:Name="Titulo" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+                            <TextBlock x:Name="Datos" Margin="0,6,0,10" LineHeight="22" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal">
+                                <styles:SHButtonSecondary x:Name="Borrar" Click="Borrar_Click" Content="Borrar la referencia" />
+                                <styles:SHButtonSecondary Click="Abrir_Click" Content="Abrir la carpeta de datos" />
+                            </StackPanel>
+                            <TextBlock Margin="0,14,0,4" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Botón del volante para borrar la referencia sin entrar aquí:" />
+                            <ui:ControlsEditor ActionName="ApexDashPlugin.BorrarReferencia" FriendlyName="Borrar la referencia" />
+                        </StackPanel>
+                    </styles:SHSection>
+                    <styles:SHSection Title="ÚLTIMAS VUELTAS" ShowSeparator="True">
+                        <StackPanel>
+                            <TextBlock x:Name="SinVueltas" Opacity="0.7" Text="Todavía no hay vueltas guardadas." />
+                            <Grid x:Name="Tabla" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </styles:SHSection>
                 </StackPanel>
-            </styles:SHSection>
-            <styles:SHSection Title="COLOR DEL TEMA" ShowSeparator="True">
+            </ScrollViewer>
+        </styles:SHTabItem>
+        <styles:SHTabItem Header="PANTALLA DE CARRERA">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <WrapPanel x:Name="Colores" />
-                    <TextBlock Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap"
-                               Text="Cambia el color de acento de todo el dashboard. Los verdes, rojos y amarillos que avisan de algo no cambian." />
+                    <styles:SHSection Title="PANEL IZQUIERDO" ShowSeparator="True">
+                        <WrapPanel x:Name="VistasIzquierda" />
+                    </styles:SHSection>
+                    <styles:SHSection Title="PANEL DERECHO" ShowSeparator="True">
+                        <StackPanel>
+                            <WrapPanel x:Name="VistasDerecha" />
+                            <TextBlock Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Marca las vistas que quieres ver. Al tocar el panel en el dashboard se pasa de una a otra, en este orden. Siempre queda al menos una por lado. Las imágenes son de ejemplo." />
+                        </StackPanel>
+                    </styles:SHSection>
                 </StackPanel>
-            </styles:SHSection>
-            <styles:SHSection Title="AJUSTES" ShowSeparator="True">
-                <StackPanel>
-                    <styles:SHToggleCheckbox x:Name="SoloSesion" Click="Ajuste_Click"
-                                             Content="Comparar solo con las vueltas de esta sesión" />
-                    <TextBlock Margin="0,0,0,12" Opacity="0.7" TextWrapping="Wrap"
-                               Text="Si está desactivado, se compara con tu mejor vuelta guardada. El cambio se aplica al terminar la siguiente vuelta. La mejor se guarda en los dos casos." />
-                    <styles:SHToggleCheckbox x:Name="GuardarHistorial" Click="Ajuste_Click"
-                                             Content="Guardar el historial de vueltas" />
-                    <TextBlock Opacity="0.7" TextWrapping="Wrap"
-                               Text="El consumo habitual sale del historial: sin él, no se actualiza." />
-                </StackPanel>
-            </styles:SHSection>
-            <styles:SHSection Title="CIRCUITO Y COCHE ACTUALES" ShowSeparator="True">
-                <StackPanel>
-                    <TextBlock x:Name="Titulo" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
-                    <TextBlock x:Name="Datos" Margin="0,6,0,10" LineHeight="22" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal">
-                        <styles:SHButtonSecondary x:Name="Borrar" Click="Borrar_Click" Content="Borrar la referencia" />
-                        <styles:SHButtonSecondary Click="Abrir_Click" Content="Abrir la carpeta de datos" />
-                    </StackPanel>
-                    <TextBlock Margin="0,14,0,4" Opacity="0.7" TextWrapping="Wrap"
-                               Text="Botón del volante para borrar la referencia sin entrar aquí:" />
-                    <ui:ControlsEditor ActionName="ApexDashPlugin.BorrarReferencia" FriendlyName="Borrar la referencia" />
-                </StackPanel>
-            </styles:SHSection>
-            <styles:SHSection Title="ÚLTIMAS VUELTAS" ShowSeparator="True">
-                <StackPanel>
-                    <TextBlock x:Name="SinVueltas" Opacity="0.7" Text="Todavía no hay vueltas guardadas." />
-                    <Grid x:Name="Tabla" HorizontalAlignment="Left" />
-                </StackPanel>
-            </styles:SHSection>
-        </StackPanel>
-    </ScrollViewer>
+            </ScrollViewer>
+        </styles:SHTabItem>
+    </styles:SHTabControl>
 </UserControl>

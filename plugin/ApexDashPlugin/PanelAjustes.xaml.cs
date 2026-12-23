@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -6,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using ApexDash.Core;
 using SimHub.Plugins.Styles;
@@ -30,6 +32,8 @@ namespace ApexDash
             Dorsal.Text = plugin.Ajustes.Dorsal;
             SoloSesion.IsChecked = plugin.Ajustes.SoloSesion;
             GuardarHistorial.IsChecked = plugin.Ajustes.GuardarHistorial;
+            CrearVistas(VistasIzquierda, Vista.Izquierda);
+            CrearVistas(VistasDerecha, Vista.Derecha);
             CrearColores();
             foreach (var _ in Columnas) Tabla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Mostrar(null);
@@ -37,6 +41,39 @@ namespace ApexDash
             reloj.Tick += (s, e) => Refrescar();
             Loaded += (s, e) => { Refrescar(); reloj.Start(); };
             Unloaded += (s, e) => { reloj.Stop(); GuardarPiloto(); };
+        }
+
+        private void CrearVistas(Panel donde, IReadOnlyList<Vista> lado)
+        {
+            var ocultas = plugin.Ajustes.Ocultas;
+            foreach (var vista in lado)
+            {
+                var casilla = new SHToggleCheckbox { Content = vista.Nombre, IsChecked = !ocultas.Contains(vista.Clave) };
+                // la captura tambien marca y desmarca; atenuada si la vista no sale
+                var captura = new Image
+                {
+                    Source = new BitmapImage(new Uri("pack://application:,,,/ApexDashPlugin;component/Capturas/" + vista.Clave + ".png")),
+                    Width = 262, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 8),
+                    Opacity = casilla.IsChecked == true ? 1 : 0.3,
+                };
+                RenderOptions.SetBitmapScalingMode(captura, BitmapScalingMode.HighQuality);
+                Action cambiar = () =>
+                {
+                    if (Vista.Cambiar(ocultas, lado, vista, casilla.IsChecked == true)) plugin.AplicarAjustes();
+                    else casilla.IsChecked = true;
+                    captura.Opacity = casilla.IsChecked == true ? 1 : 0.3;
+                };
+                casilla.Click += (s, e) => cambiar();
+                captura.MouseLeftButtonUp += (s, e) =>
+                {
+                    casilla.IsChecked = casilla.IsChecked != true;
+                    cambiar();
+                };
+                var tarjeta = new StackPanel { Margin = new Thickness(0, 0, 18, 12), VerticalAlignment = VerticalAlignment.Top };
+                tarjeta.Children.Add(captura);
+                tarjeta.Children.Add(casilla);
+                donde.Children.Add(tarjeta);
+            }
         }
 
         private void CrearColores()
