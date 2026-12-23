@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compila Core sin SimHub y lo compara con grabadora_vueltas.js, ejecutado con el Jint que trae SimHub. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <SimHub>$(SIMHUB_INSTALL_PATH)</SimHub>
+    <SimHub Condition="'$(SimHub)' == ''">C:\Program Files (x86)\SimHub\</SimHub>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <Reference Include="Jint" HintPath="$(SimHub)Jint.dll" />
+    <Reference Include="Acornima" HintPath="$(SimHub)Acornima.dll" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(SimHub)Newtonsoft.Json.dll" />
+    <Compile Include="..\ApexDashPlugin\Core\*.cs" LinkBase="Core" />
+    <None Include="..\..\grabadora_vueltas.js" Link="grabadora_vueltas.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -9,6 +9,11 @@
 // tiempo oficial o si sumas incidentes en ella. La referencia es la mejor vuelta valida; si aun no
 // hay ninguna, la mejor no valida.
 // Devuelve un JSON {l, b, lt, bt, lv, bv, e, st}, o solo {st} (estado) si aun no hay ninguna vuelta.
+//
+// Si esta instalado el plugin de SimHub (carpeta plugin/), graba el y aqui solo se devuelve su JSON.
+// Cualquier cambio en las reglas de este archivo hay que llevarlo tambien a plugin/ApexDashPlugin/Core.
+const delPlugin = $prop('ApexDashPlugin.VueltaJson');
+if (delPlugin) return delPlugin;
 const N = 100;        // tramos de los graficos
 const M = 400;        // tramos del analisis (M multiplo de N)
 const R = M / N;

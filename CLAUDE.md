@@ -12,9 +12,11 @@ Apex Dash es un dashboard de SimHub (iRacing y AC EVO) para un móvil en horizon
 pip install pillow                 # única dependencia (iconos)
 python generar_apex_dash.py        # genera en la carpeta actual
 python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"   # otra carpeta de salida
+dotnet build plugin/ApexDashPlugin -c Release   # plugin de SimHub -> plugin/dist (versionado)
+dotnet test plugin/ApexDash.Tests               # paridad entre el plugin y grabadora_vueltas.js
 ```
 
-No hay tests, linter ni build aparte. La única comprobación es que el script termine con `OK: ... (N elementos)` y, para cambios visuales, importar el `.simhubdash` en SimHub y verlo en `http://<IP-del-PC>:8888`.
+El dashboard no tiene tests ni linter (el plugin sí tiene tests). La única comprobación es que el script termine con `OK: ... (N elementos)` y, para cambios visuales, importar el `.simhubdash` en SimHub y verlo en `http://<IP-del-PC>:8888`.
 
 Los artefactos generados **están versionados** (`Apex Dash/*.djson*` y `Apex Dash.simhubdash`): tras cambiar el código, regenera y commitea también la salida. Cada ejecución asigna UUID nuevos (`gid()`) a todos los elementos, así que el diff del `.djson` siempre es enorme; no es señal de error.
 
@@ -27,7 +29,9 @@ Los artefactos generados **están versionados** (`Apex Dash/*.djson*` y `Apex Da
 - **`grabadora_vueltas.js`** no es un archivo que cargue SimHub: `build()` lee su texto y lo mete como variable del dashboard `apxrec` (JS, se evalúa en todas las pantallas). Graba la vuelta en `M` = 400 tramos (velocidad, pedales, tiempo de paso, ABS/TC), guarda estado en `root.r` y cronometra cada vuelta (cruce de meta interpolado, para no depender de que el juego dé tiempo a las vueltas invalidadas) y devuelve un JSON `{l, b, lt, bt, lv, bv, e}`: última y referencia (mejor válida o, si no hay, mejor no válida) reducidas a 100 tramos (gráficos de telemetría del Pitwall) y `e`, el análisis por curvas que lee la pestaña Ingeniero (se calcula una vez por vuelta, al conocerse `LastLapTime`).
 - **`avisos_ajustes.js`** se incrusta igual, como variable `apxadj`: detecta cambios de TC, ABS, BB y MAP y durante `AVISO_MS` devuelve `AJUSTE|valor|sentido` (si no, `''`). La leen `adjust_popup()` y `adjust_highlight()` en Carrera.
 - **`meteo_sesion.js`**: variable `apxmet`; muestrea cada minuto las condiciones actuales y devuelve `{now, ini, m10, m20}` para la pestaña Meteo del Pitwall. No hay previsión: ni el SDK de iRacing ni AC EVO la publican.
-- **`relative_pilotos.js`**: variable `apxrel`; devuelve `{me, DriverAhead_00, …}` con dorsal, licencia, SR e iRating de los siete coches del relative (`left_relative()`), para recorrer la parrilla una sola vez.
+- **`relative_pilotos.js`**: variable `apxrel`; devuelve `{me, DriverAhead_00, …}` con dorsal, licencia, SR e iRating de los siete coches del relative (`left_relative()`), para recorrer la parrilla una sola vez. También reconoce la marca de cada coche (tabla `MARCAS`, sobre `drivercarname`) para el relative y la clasificación.
+- **`logos_apex.py`** recorta los PNG de `logos/` y `build()` los incrusta como `apex_marca_<marca>`. `brand_logo()` pone un elemento por marca y hueco y solo muestra el que toca. Para una marca nueva: PNG en `logos/` y su línea en `MARCAS`.
+- **`plugin/`**: plugin opcional de SimHub (C#, net48). `ApexDashPlugin/Core` es la versión C# de `grabadora_vueltas.js` y no depende de SimHub; `ApexDashPlugin.cs` lo alimenta y publica `ApexDashPlugin.VueltaJson` con el mismo JSON que `apxrec`. Si esa propiedad tiene valor, `grabadora_vueltas.js` la devuelve tal cual; si es null, graba él. Las reglas están duplicadas: un cambio en uno hay que llevarlo al otro, y `ApexDash.Tests` lo comprueba ejecutando el JS con el Jint de SimHub.
 
 ### Sistema de coordenadas (importante)
 

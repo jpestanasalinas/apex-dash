@@ -62,8 +62,11 @@ def squeeze(items):
     """Comprime en horizontal el contenido de una pestana para dejar sitio a la barra lateral."""
     x0 = 24 * g.SX
     for it in items:
-        it["Left"] = CX0 * g.SX + (it["Left"] - x0) * K
-        it["Width"] = it["Width"] * K
+        if it.get("Image"):  # logos: se mueven con su centro, sin deformarse
+            it["Left"] = CX0 * g.SX + (it["Left"] + it["Width"] / 2 - x0) * K - it["Width"] / 2
+        else:
+            it["Left"] = CX0 * g.SX + (it["Left"] - x0) * K
+            it["Width"] = it["Width"] * K
     return items
 
 
@@ -115,6 +118,10 @@ def driver_row(prefix, i, y, rh, pos_js, is_me_js, gap_js, cols, show_class=True
     for n, l, w, a in cols:
         if n == "LIC / iR":
             it += license_cells(f"{prefix} {i}", l, y, rh, f"{pre} {empty}")
+        if n == "MARCA":
+            brand = (f"{g.JS_REL} const p = {pos_js}; const d = root.c.d;"
+                     " return d && d.m && p > 0 ? d.m[p] || '' : '';")
+            it += g.brand_logo(f"{prefix} {i} marca", l + 1, y + (rh - 34) / 2, 54, 34, brand)
         if n not in cells:
             continue
         color_body = None
@@ -135,7 +142,7 @@ def driver_row(prefix, i, y, rh, pos_js, is_me_js, gap_js, cols, show_class=True
 
 
 # ---------------- CLASIFICACION ----------------
-STD_COLS = [("POS", 40, 70, 0), ("CL", 110, 70, 0), ("#", 180, 80, 0), ("PILOTO", 260, 380, 0),
+STD_COLS = [("POS", 40, 70, 0), ("CL", 110, 70, 0), ("#", 180, 80, 0), ("MARCA", 262, 52, 1), ("PILOTO", 324, 316, 0),
             ("LIC / iR", 640, 170, 0), ("ULTIMA", 810, 150, 2), ("MEJOR", 960, 150, 2), ("GAP", 1110, 146, 2)]
 
 

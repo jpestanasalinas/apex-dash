@@ -255,6 +255,24 @@ def image(name, img, l, t, w, h, visible=None):
     return it
 
 
+# cada formula guarda su copia ya analizada de apxrel en root: hay un elemento por marca y fila
+JS_REL = ("const s = String($prop('variable.apxrel') || ''); if (!root.c || root.c.k !== s)"
+          " root.c = {k: s, d: s ? JSON.parse(s) : null};")
+
+
+def brand_logo(name, l, t, w, h, brand_js):
+    """Logo (silueta blanca) de la marca del coche. `brand_js` es el cuerpo JS que devuelve la marca
+    ('' si no se conoce). l y t en diseno; w en pixeles reales y h en unidades de diseno."""
+    import logos_apex
+    it = []
+    for brand in logos_apex.brands():
+        im = image(f"{name} {brand}", logos_apex.image_name(brand), l, t, w, h)
+        im.update({"Left": l * SX, "Width": float(w)})
+        im["Bindings"] = {"Visible": js(f"return (function(){{ {brand_js} }})() === '{brand}';")}
+        it.append(im)
+    return it
+
+
 def status_block(l, t, w, h):
     """Mismo formato que los bloques triples, pero con iconos que cambian de color."""
     it = [rect("Estado bg", l, t, w, h)]
@@ -387,7 +405,7 @@ def live_pos_js(slot):
 # licencia de iRacing: (color de la letra de fondo, color del texto)
 LICENSES = {"R": ("#FFE5383B", WHITE), "D": ("#FFF77F00", "#FF000000"), "C": ("#FFFCC419", "#FF000000"),
             "B": ("#FF2FB344", "#FF000000"), "A": ("#FF1C7ED6", WHITE), "P": ("#FF000000", WHITE)}
-REL_NAME_MAX = 20                   # letras del nombre antes de recortarlo
+REL_NAME_MAX = 17                   # letras del nombre antes de recortarlo
 REL_NAME_SIZE = 22
 REL_CHAR = REL_NAME_SIZE * 0.6      # ancho real de una letra en Cousine (ancho fijo)
 
@@ -471,6 +489,9 @@ def left_relative(l, t, w, h):
         it.append(txt(r + " ir", 148, 39.5, 52, 15, y, f"{data} return d.r;", color="#FFC3CBD4", align=0))
         it.append(bind(txt(r + " ir lbl", 196, 40, 24, 11, y, "return 'iR';", color="#FF66717E", align=0),
                        Visible=f"{data} return d.r !== '';"))
+
+        brand = f"{JS_REL} return root.c.d ? root.c.d['{slot or 'me'}'].c : '';"
+        it += brand_logo(r + " marca", X(wp - 154), y + (rh - Y(32)) / 2, 46, Y(32), brand)
 
         if not me:
             val = f"const g = parseFloat($prop('{P}{slot}_Gap')) || 0;"
@@ -887,7 +908,8 @@ def build(outdir):
             "EnableOnDashboardMessaging": True, "PitScreensIndexs": []}
     import hashlib, io, struct
     import iconos_apex
-    icons = iconos_apex.all_icons(ICON_COLORS)
+    import logos_apex
+    icons = {**iconos_apex.all_icons(ICON_COLORS), **logos_apex.all_logos()}
     dash["Images"] = [{"Name": n, "Extension": ".png", "Modified": False, "Optimized": False,
                        "Width": struct.unpack(">I", b[16:20])[0], "Height": struct.unpack(">I", b[20:24])[0],
                        "Length": len(b), "MD5": hashlib.md5(b).hexdigest()} for n, b in icons.items()]

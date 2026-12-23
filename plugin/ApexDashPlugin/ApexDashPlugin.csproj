@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Plugin de SimHub. Necesita SimHub instalado: su instalador define SIMHUB_INSTALL_PATH. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ApexDashPlugin</AssemblyName>
+    <RootNamespace>ApexDash</RootNamespace>
+    <Version>0.1.0</Version>
+    <DebugType>none</DebugType>
+    <SimHub>$(SIMHUB_INSTALL_PATH)</SimHub>
+    <SimHub Condition="'$(SimHub)' == ''">C:\Program Files (x86)\SimHub\</SimHub>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="GameReaderCommon" HintPath="$(SimHub)GameReaderCommon.dll" Private="false" />
+    <Reference Include="SimHub.Plugins" HintPath="$(SimHub)SimHub.Plugins.dll" Private="false" />
+    <Reference Include="SimHub.Logging" HintPath="$(SimHub)SimHub.Logging.dll" Private="false" />
+    <Reference Include="log4net" HintPath="$(SimHub)log4net.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(SimHub)Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+  <!-- La DLL lista para instalar se versiona en plugin/dist -->
+  <Target Name="CopiarADist" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(MSBuildThisFileDirectory)..\dist" />
+  </Target>
+</Project>

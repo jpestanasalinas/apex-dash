@@ -1,0 +1,98 @@
+using System;
+using System.Collections.Generic;
+using ApexDash.Core;
+
+namespace ApexDash.Tests
+{
+    public class Opciones
+    {
+        public int Semilla = 1, Vueltas = 5, PasoMs = 50;
+        public int RetrasoContadorMs;            // negativo: el contador se adelanta a la posicion
+        public int RetrasoOficialMs = 400;
+        public double Longitud = 4500;
+        public bool SinCronometro, EnPorcentaje, SinCurvas, SinIncidentes;
+        public HashSet<int> SinTiempo = new HashSet<int>();
+        public HashSet<int> ConIncidente = new HashSet<int>();
+        public int VueltaABoxes = -1;            // en esa vuelta el coche salta a meta sin que cuente
+        public int SaltoEnVuelta = -1;           // en esa vuelta faltan datos del 30 % de la pista
+        public int SesionNuevaTras = -1;
+    }
+
+    /// <summary>Vueltas sinteticas: velocidad con 7 curvas, pedales coherentes y ruido entre vueltas.</summary>
+    public static class Simulador
+    {
+        private static readonly double[] Curvas = { 0.02, 0.17, 0.30, 0.38, 0.56, 0.74, 0.91 };
+
+        public static List<Muestra> Generar(Opciones o)
+        {
+            var azar = new Random(o.Semilla);
+            var res = new List<Muestra>();
+            long ahora = 1700000000000, inicioVuelta = ahora - 60000;
+            double pos = 0.6, oficial = 0, incidentes = 0;
+            int contador = 0;
+            var pendientes = new List<(long cuando, Action hacer)>();
+
+            for (int v = 0; v <= o.Vueltas; v++)
+            {
+                if (v == o.SesionNuevaTras) { contador = 0; oficial = 0; incidentes = 0; pendientes.Clear(); }
+                var prof = new double[Curvas.Length];
+                var desp = new double[Curvas.Length];
+                for (int k = 0; k < Curvas.Length; k++)
+                {
+                    prof[k] = 80 + 12 * k + azar.NextDouble() * 14;
+                    desp[k] = (azar.NextDouble() - 0.5) * 0.012;
+                }
+                double ritmo = 0.97 + azar.NextDouble() * 0.06;
+                bool adelantado = false, saltado = false;
+                while (true)
+                {
+                    double vel = Velocidad(pos, prof, desp, o.SinCurvas) * ritmo;
+                    double pend = Velocidad(Frac(pos + 0.004), prof, desp, o.SinCurvas) * ritmo - vel;
+                    double freno = pend < -1 ? Math.Min(100, -pend * 9) : 0;
+                    double gas = pend < -0.3 ? 0 : Math.Min(100, 55 + pend * 14 + azar.NextDouble() * 5);
+                    for (int i = 0; i < pendientes.Count;)
+                        if (pendientes[i].cuando <= ahora) { pendientes[i].hacer(); pendientes.RemoveAt(i); } else i++;
+                    double inc = incidentes;
+                    res.Add(new Muestra
+                    {
+                        AhoraMs = ahora, Posicion = o.EnPorcentaje ? pos * 100 : pos, Vueltas = contador,
+                        Velocidad = vel, Acelerador = gas, Freno = freno,
+                        TiempoActual = o.SinCronometro ? 0 : Tiempo.Segundos(TimeSpan.FromMilliseconds(ahora - inicioVuelta)),
+                        UltimaVuelta = oficial, Abs = freno > 45 && azar.NextDouble() < 0.5,
+                        Tc = pend > 1 && azar.NextDouble() < 0.25, LongitudPista = o.Longitud,
+                        Incidentes = () => o.SinIncidentes ? (double?)null : inc,
+                    });
+                    ahora += o.PasoMs + azar.Next(0, 4);
+                    pos += vel / 3.6 * o.PasoMs / 1000 / 4500;
+                    if (v == o.VueltaABoxes && pos > 0.95) { pos = 0.05; break; }
+                    if (v == o.SaltoEnVuelta && !saltado && pos > 0.4) { pos += 0.3; saltado = true; }
+                    if (o.ConIncidente.Contains(v) && pos > 0.5 && pos < 0.51) incidentes++;
+                    if (o.RetrasoContadorMs < 0 && !adelantado && pos > 0.995) { contador++; adelantado = true; }
+                    if (pos < 1) continue;
+                    pos -= 1;
+                    double t = Math.Round((ahora - inicioVuelta) / 1000.0, 3);
+                    inicioVuelta = ahora;
+                    if (!adelantado) pendientes.Add((ahora + o.RetrasoContadorMs, () => contador++));
+                    if (!o.SinTiempo.Contains(v)) pendientes.Add((ahora + o.RetrasoOficialMs, () => oficial = t));
+                    break;
+                }
+            }
+            return res;
+        }
+
+        private static double Velocidad(double p, double[] prof, double[] desp, bool plano)
+        {
+            if (plano) return 200;
+            double v = 250;
+            for (int k = 0; k < Curvas.Length; k++)
+            {
+                double d = Math.Abs(p - Curvas[k] - desp[k]);
+                d = Math.Min(d, 1 - d);
+                v -= prof[k] * Math.Exp(-d * d / (2 * 0.018 * 0.018));
+            }
+            return Math.Max(45, v);
+        }
+
+        private static double Frac(double x) => x - Math.Floor(x);
+    }
+}

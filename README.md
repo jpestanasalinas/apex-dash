@@ -21,7 +21,7 @@ La pantalla principal durante la conducción.
 - **Centro:** marcha, velocidad y RPM.
 - **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa):
   1. Gap con el coche de delante y el de detrás.
-  2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating y gap. Licencia, SR e iRating solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
+  2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating, logo de la marca del coche y gap. Licencia, SR e iRating solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
   3. Tiempos: predicha, última y mejor.
 
   | Relative | Tiempos |
@@ -53,7 +53,7 @@ Pantalla con cinco pestañas táctiles en la barra lateral. Al llegar desde la r
 |---|---|
 | ![Pitwall - Meteo](docs/img/pitwall-meteo.png) | |
 
-- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, piloto, licencia con su Safety Rating, iRating, última y mejor vuelta y gap al líder.
+- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, marca del coche, piloto, licencia con su Safety Rating, iRating, última y mejor vuelta y gap al líder.
 - **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
 - **Sesión:** circuito, tipo de sesión, tiempo restante, posición, temperaturas de pista y aire, mejores vueltas y resumen de combustible.
 - **Ingeniero:** al cerrar cada vuelta detecta las curvas por los mínimos de velocidad y compara la última vuelta con tu mejor vuelta anterior, curva a curva: tiempo perdido o ganado, velocidad mínima, punto de frenada y de gas a fondo (en metros), y cuánto actúan el ABS en la frenada y el TC en la salida. Ordena las curvas de la que más tiempo pierde a la que menos y da un consejo para cada una. Los porcentajes de ABS y TC dependen de que el juego publique cuándo actúan. El tiempo de cada vuelta lo cronometra el propio dashboard, así que también se analizan las vueltas que el juego invalida (salidas de pista); se marcan como **NO VALIDA** si el juego no les da tiempo oficial o si sumas incidentes, y solo sirven de referencia mientras no tengas ninguna vuelta válida.
@@ -76,6 +76,29 @@ Combustible restante, consumo medio y de la última vuelta, vueltas que da el de
 1. Descarga [`Apex Dash.simhubdash`](Apex%20Dash.simhubdash).
 2. Haz doble clic sobre el archivo, o en SimHub ve a **Dash Studio → Import dashboard** y elígelo.
 3. Para verlo en el móvil, abre en su navegador `http://<IP-del-PC>:8888` y elige **Apex Dash**.
+
+## Plugin de SimHub (opcional)
+
+El plugin graba y analiza las vueltas (telemetría y pestaña Ingeniero) aunque no haya ningún dashboard abierto. Si no está instalado, el dashboard usa su propia grabadora y todo funciona igual.
+
+1. Cierra SimHub.
+2. Copia [`plugin/dist/ApexDashPlugin.dll`](plugin/dist/ApexDashPlugin.dll) a la carpeta de SimHub (`C:\Program Files (x86)\SimHub`; Windows pedirá permisos de administrador).
+3. Abre SimHub y activa **Apex Dash** cuando avise del plugin nuevo.
+4. Importa también la versión actual de `Apex Dash.simhubdash`: las anteriores no leen el plugin.
+
+Para quitarlo, cierra SimHub y borra la DLL.
+
+Para compilarlo hace falta el [SDK de .NET](https://dotnet.microsoft.com/download) y tener SimHub instalado. La DLL se deja en `plugin/dist`:
+
+```powershell
+dotnet build plugin/ApexDashPlugin -c Release
+```
+
+Los tests comparan el plugin con `grabadora_vueltas.js` sobre vueltas simuladas:
+
+```powershell
+dotnet test plugin/ApexDash.Tests
+```
 
 ## Generar el dashboard
 
@@ -104,7 +127,9 @@ python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
 | [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 400 tramos y guarda velocidad, acelerador, freno, tiempo de paso y actuación de ABS y TC; da la telemetría de la última vuelta y la mejor y el análisis de la pestaña Ingeniero. |
 | [`avisos_ajustes.js`](avisos_ajustes.js) | Variable del dashboard que detecta los cambios de TC, ABS, reparto de frenada y mapa motor para el aviso en Carrera. |
 | [`meteo_sesion.js`](meteo_sesion.js) | Variable del dashboard que guarda una muestra por minuto de las condiciones meteorológicas para la pestaña Meteo. |
-| [`relative_pilotos.js`](relative_pilotos.js) | Variable del dashboard que reúne el dorsal, la licencia, el SR y el iRating de los coches del relative. |
+| [`relative_pilotos.js`](relative_pilotos.js) | Variable del dashboard que reúne el dorsal, la licencia, el SR y el iRating de los coches del relative, y la marca del coche de cada piloto. |
+| [`logos_apex.py`](logos_apex.py) | Prepara los logos de `logos/` (siluetas blancas a partir de [Simple Icons](https://simpleicons.org) y [car-logos-dataset](https://github.com/filippofilip95/car-logos-dataset); marcas registradas de sus propietarios). |
+| [`plugin/`](plugin) | Plugin opcional de SimHub en C# que sustituye a `grabadora_vueltas.js`, y sus tests. |
 | [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas, motor y bandera a cuadros. |
 | [`portada_apex.py`](portada_apex.py) | Dibuja la portada que SimHub muestra en la lista de dashboards. |
 
