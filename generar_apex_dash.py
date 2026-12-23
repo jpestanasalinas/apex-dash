@@ -329,8 +329,8 @@ def left_gaps(l, t, w, h):
     return it
 
 
-LAPPED = "#FF2979FF"    # relative: doblados (una vuelta o mas por detras)
-LAPPING = "#FFFF9100"   # relative: te van a doblar (una vuelta o mas por delante)
+LAPPED = "#FF4C9BFF"    # relative: doblados (una vuelta o mas por detras)
+LAPPING = "#FFFFA02E"   # relative: te van a doblar (una vuelta o mas por delante)
 
 
 def lap_color_js(slot, ahead):
@@ -384,40 +384,102 @@ def live_pos_js(slot):
             f" return 'P' + pos;")
 
 
+# licencia de iRacing: (color de la letra de fondo, color del texto)
+LICENSES = {"R": ("#FFE5383B", WHITE), "D": ("#FFF77F00", "#FF000000"), "C": ("#FFFCC419", "#FF000000"),
+            "B": ("#FF2FB344", "#FF000000"), "A": ("#FF1C7ED6", WHITE), "P": ("#FF000000", WHITE)}
+REL_NAME_MAX = 20                   # letras del nombre antes de recortarlo
+REL_NAME_SIZE = 22
+REL_CHAR = REL_NAME_SIZE * 0.6      # ancho real de una letra en Cousine (ancho fijo)
+
+
 def left_relative(l, t, w, h):
-    it = [rect("Rel bg", l, t, w, h)]
+    """Una tarjeta por coche: posicion, nombre y dorsal, licencia+SR e iRating, y gap."""
+    # las medidas estan en pixeles reales del panel; X/Y las pasan a coordenadas de diseno
+    kb = (700 - (24 + TOP_ROW + 10)) / (700 - 184)   # escala vertical de remap_race_rows()
+    X = lambda px: l + px / SX
+    Y = lambda px: px / kb
+    wp = w * SX
+
+    def box(name, px, y, pw, ph, bg, radius=6):
+        return rect(name, X(px), y, pw / SX, Y(ph), bg=bg, radius=radius)
+
+    def txt(name, px, cy, pw, size, y, expr, color=WHITE, align=1, bold=True):
+        e = text(name, X(px), y + Y(cy - size * 0.75), pw / SX, Y(size * 1.5), size, color=color,
+                 align=align, bold=bold)
+        e["Bindings"] = {"Text": js(expr)}
+        return e
+
+    def bind(e, **exprs):
+        for k, v in exprs.items():
+            e.setdefault("Bindings", {})[k] = js(v)
+        return e
+
+    it = [rect("Rel bg", l, t, w, h, bg="#FF0B0E12", radius=12),
+          text("Rel titulo", X(16), t + Y(5), 160 / SX, Y(24), 15, static="RELATIVE", color=ACCENT,
+               align=0, bold=True)]
     slots = [("DriverAhead_02", "-"), ("DriverAhead_01", "-"), ("DriverAhead_00", "-"),
              (None, ""), ("DriverBehind_00", "+"), ("DriverBehind_01", "+"), ("DriverBehind_02", "+")]
-    n = len(slots); rh = (h - 12 - (n - 1) * 3) / n
+    n, top, gap = len(slots), Y(33), Y(3)
+    rh = (h - top - Y(6) - (n - 1) * gap) / n
     for i, (slot, sign) in enumerate(slots):
-        y = t + 6 + i * (rh + 3)
+        y = t + top + i * (rh + gap)
         me = slot is None
+        r = f"Rel {i}"
+        data = (f"const v = String($prop('variable.apxrel') || '');"
+                f" const d = v ? JSON.parse(v)['{slot or 'me'}'] : {{num: '', l: '', s: '', r: ''}};")
         if me:
-            it.append(rect(f"Rel {i} bg", l + 6, y, w - 12, rh, bg="#FF0E3A44", radius=4))
-            it.append(rect(f"Rel {i} clase", l + 6, y, 8, rh, bg=ACCENT, radius=2))
-            vals = [("pos", f"'P' + format(isnull([{G}Position],0),'0')"), ("num", "''"), ("name", "'TU'"), ("gap", "''")]
+            name = "'TU'"
+            shown = "return true;"
+            it.append(rect(r + " borde", X(6), y, (wp - 12) / SX, rh, bg=ACCENT, radius=8))
+            it.append(rect(r + " bg", X(8), y + Y(2), (wp - 16) / SX, rh - Y(4), bg="#FF0C323B", radius=7))
         else:
             s_ = P + slot
-            strip = rect(f"Rel {i} clase", l + 6, y, 8, rh, radius=2)
-            strip["Bindings"] = {"BackgroundColor": js(class_color_js(f"{s_}_CarClass"))}
-            it.append(strip)
-            vals = [("pos", f"if(isnull([{s_}_Position],0) = 0, '', 'P' + format([{s_}_Position],'0'))"),
-                    ("num", f"if(isnull([{s_}_CarNumber],'') = '', '', '#' + [{s_}_CarNumber])"),
-                    ("name", f"isnull([{s_}_Name],'')"),
-                    ("gap", f"if(isnull([{s_}_Gap],0) = 0, '', '{sign}' + format([{s_}_Gap],'0.0;0.0'))")]
-        cols = {"pos": (l + 20, 64, 0), "num": (l + 86, 64, 0), "name": (l + 154, w - 154 - 100, 0),
-                "gap": (l + w - 102, 92, 2)}
-        for key, expr in vals:
-            x, cw, a = cols[key]
-            col = ACCENT if me else (LABEL if key == "num" else
-                                     (WHITE if key != "gap" else (GREEN if sign == "+" else RED)))
-            t_ = text(f"Rel {i} {key}", x, y, cw, rh, 22, expr=expr, align=a, bold=me or key == "gap",
-                      color=col)
-            if key == "pos":
-                t_["Bindings"]["Text"] = js(live_pos_js(slot))
-            if not me and key in ("pos", "name"):
-                t_["Bindings"]["TextColor"] = js(lap_color_js(slot, sign == "-"))
-            it.append(t_)
+            name = f"String($prop('{s_}_Name') || '')"
+            shown = f"return {name} !== '';"
+            it.append(rect(r + " bg", X(6), y, (wp - 12) / SX, rh, bg="#FF151A21", radius=8))
+
+        # caja de posicion, con una raya del color de la clase
+        it.append(bind(box(r + " caja", 13, y + Y(7), 46, 40, ACCENT if me else "#FF232A34"), Visible=shown))
+        cls = box(r + " clase", 21, y + Y(41), 30, 3, "#FF04222A", radius=1)
+        if not me:
+            bind(cls, BackgroundColor=class_color_js(f"{P}{slot}_CarClass"))
+        it.append(cls)
+        pos = f"const pos = (function(){{ {live_pos_js(slot)} }})(); return String(pos || '').substring(1);"
+        it.append(txt(r + " pos", 13, 24, 46, 23, y, pos, color="#FF001216" if me else WHITE))
+
+        short = (f"const nm = {name}; return nm.length > {REL_NAME_MAX}"
+                 f" ? nm.substring(0, {REL_NAME_MAX - 1}) + '\\u2026' : nm;")
+        nm = txt(r + " name", 72, 17, 270, REL_NAME_SIZE, y, short, color="#FF5CE1F2" if me else WHITE, align=0)
+        if not me:
+            bind(nm, TextColor=lap_color_js(slot, sign == "-"))
+        it.append(nm)
+        # el dorsal va pegado al nombre: su posicion depende de cuantas letras tenga
+        num = txt(r + " num", 72, 18, 60, 15, y, f"{data} return d.num;", color=LABEL, align=0, bold=False)
+        bind(num, Left=f"return {X(72) * SX} + Math.min(String({name}).length, {REL_NAME_MAX}) * {REL_CHAR} + 10;")
+        it.append(num)
+
+        # licencia en dos tonos: letra sobre su color y SR sobre gris
+        has_lic = f"{data} return d.l !== '';"
+        lic_bg = json.dumps({k: v[0] for k, v in LICENSES.items()})
+        lic_ink = json.dumps({k: v[1] for k, v in LICENSES.items()})
+        it.append(bind(box(r + " sr bg", 72, y + Y(31), 66, 17, "#FF2A323D", radius=4), Visible=has_lic))
+        it.append(bind(box(r + " lic bg", 72, y + Y(31), 21, 17, "#FF2A323D", radius=4), Visible=has_lic,
+                       BackgroundColor=f"{data} return ({lic_bg})[d.l] || '#FF2A323D';"))
+        it.append(bind(txt(r + " lic", 72, 39.5, 21, 14, y, f"{data} return d.l;"),
+                       TextColor=f"{data} return ({lic_ink})[d.l] || '{WHITE}';"))
+        it.append(txt(r + " sr", 93, 39.5, 45, 13, y, f"{data} return d.s;", color="#FFE6EAEE"))
+        it.append(txt(r + " ir", 148, 39.5, 52, 15, y, f"{data} return d.r;", color="#FFC3CBD4", align=0))
+        it.append(bind(txt(r + " ir lbl", 196, 40, 24, 11, y, "return 'iR';", color="#FF66717E", align=0),
+                       Visible=f"{data} return d.r !== '';"))
+
+        if not me:
+            val = f"const g = parseFloat($prop('{P}{slot}_Gap')) || 0;"
+            has_gap = f"{val} return g !== 0;"
+            it.append(bind(box(r + " gap bg", wp - 100, y + Y(9), 86, 36,
+                               "#FF331218" if sign == "-" else "#FF0D2F1F"), Visible=has_gap))
+            it.append(txt(r + " gap", wp - 100, 27, 86, 23, y,
+                          f"{val} return g === 0 ? '' : '{sign}' + Math.abs(g).toFixed(1);",
+                          color="#FFFF4D6A" if sign == "-" else "#FF2BE68A"))
     return it
 
 
@@ -807,7 +869,7 @@ def build(outdir):
     dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,
             "Screens": screens}
     # variables del dashboard que se evaluan siempre, este en la pantalla que este:
-    # grabadora de vueltas, avisos de ajustes en el coche y meteorologia
+    # grabadora de vueltas, avisos de ajustes en el coche, meteorologia y pilotos del relative
     def variable(var, filename):
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), filename), encoding="utf-8") as fh:
             code = fh.read()
@@ -816,7 +878,8 @@ def build(outdir):
 
     dash["Variables"] = {"DashboardVariables": [variable("apxrec", "grabadora_vueltas.js"),
                                                 variable("apxadj", "avisos_ajustes.js"),
-                                                variable("apxmet", "meteo_sesion.js")]}
+                                                variable("apxmet", "meteo_sesion.js"),
+                                                variable("apxrel", "relative_pilotos.js")]}
     meta = {"Category": None, "Title": NAME, "Description": "Dashboard propio para iRacing y AC EVO",
             "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3],
             "IdleScreensIndexs": [0, 1, 2, 3], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,
