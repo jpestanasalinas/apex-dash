@@ -16,6 +16,11 @@ namespace ApexDash.Core
         public double LongitudPista;     // metros; 0 = desconocida
         public bool Anulada;             // el juego ha invalidado la vuelta en curso
         public string Juego, Circuito, Coche;   // vacio = todavia desconocido
+        public double Combustible;       // 0 = desconocido
+        public string UnidadCombustible;
+        public double TemperaturaPista;  // 0 = desconocida
+        public string UnidadTemperatura;
+        public bool EnBoxes;             // en el pit lane o parado en boxes
         public Func<double?> Incidentes; // solo se consulta al empezar y al cerrar una vuelta
         public Func<bool> Mojado;        // igual; null = el juego no lo dice
     }

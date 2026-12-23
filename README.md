@@ -86,7 +86,20 @@ Con el plugin, **tu mejor vuelta válida se guarda** y sirve de referencia en la
 - Hay una por juego, circuito (con su variante) y coche. En iRacing, además, una para seco y otra para mojado, según si la sesión está declarada en mojado.
 - Mientras no completas una vuelta, la pestaña Ingeniero indica el tiempo de la referencia guardada.
 - Para empezar de cero con un circuito y coche, asigna un botón a la acción `ApexDashPlugin.BorrarReferencia` en **Controls and events**. Borra la de seco y la de mojado, y deja una copia `.bak`.
-- Se guardan en `PluginsData\Common\ApexDash\Referencias`, dentro de la carpeta de SimHub.
+
+También guarda un **historial de vueltas** por circuito y coche (tiempo, si es válida, consumo y temperatura del asfalto). De él sale tu **consumo habitual**: la mediana de tus últimas 20 vueltas sin paso por boxes. Los dos se ven en el panel del plugin; el combustible del dashboard sigue usando el consumo medio que calcula SimHub.
+
+En el menú de SimHub, **Apex Dash** abre el panel del plugin, donde puedes:
+
+- comparar solo con las vueltas de la sesión en lugar de con la guardada;
+- dejar de guardar el historial;
+- ver la referencia, el consumo y las últimas 50 vueltas del circuito y coche actuales;
+- borrar la referencia o asignarle un botón del volante.
+
+Las vueltas se guardan en `PluginsData\Common\ApexDash`, dentro de la carpeta de SimHub.
+
+Para instalarlo:
+
 
 1. Cierra SimHub.
 2. Copia [`plugin/dist/ApexDashPlugin.dll`](plugin/dist/ApexDashPlugin.dll) a la carpeta de SimHub (`C:\Program Files (x86)\SimHub`; Windows pedirá permisos de administrador).
@@ -101,7 +114,7 @@ Para compilarlo hace falta el [SDK de .NET](https://dotnet.microsoft.com/downloa
 dotnet build plugin/ApexDashPlugin -c Release
 ```
 
-Los tests comparan el plugin con `grabadora_vueltas.js` sobre vueltas simuladas y prueban la referencia guardada:
+Los tests comparan el plugin con `grabadora_vueltas.js` sobre vueltas simuladas y prueban la referencia guardada, el historial y el consumo:
 
 ```powershell
 dotnet test plugin/ApexDash.Tests

@@ -17,6 +17,9 @@ namespace ApexDash.Core
         public readonly bool Completa;     // empezo en meta
         public readonly bool Mojado;       // al empezarla
         public bool Anulada;
+        public bool Boxes;                 // paso por el pit lane o reposto
+        private readonly double combustibleInicio;
+        private double combustible;
 
         public VueltaEnCurso(Muestra m, bool completa)
         {
@@ -24,6 +27,21 @@ namespace ApexDash.Core
             Incidentes = m.Incidentes?.Invoke();
             Mojado = m.Mojado?.Invoke() ?? false;
             Completa = completa;
+            combustibleInicio = combustible = m.Combustible;
+        }
+
+        public void Combustible(Muestra m)
+        {
+            // sube mas de lo que oscila la lectura: ha repostado
+            if (m.EnBoxes || m.Combustible > combustible + 0.3) Boxes = true;
+            combustible = m.Combustible;
+        }
+
+        /// <summary>Lo gastado en la vuelta, o null si no se puede saber. Se llama con la primera lectura tras meta.</summary>
+        public double? Consumo(double ahora)
+        {
+            double c = combustibleInicio - ahora;
+            return Completa && !Boxes && ahora > 0 && c > 0.01 ? Math.Round(c, 3) : (double?)null;
         }
 
         private static double[] Vacio() => Enumerable.Repeat(-1.0, M).ToArray();

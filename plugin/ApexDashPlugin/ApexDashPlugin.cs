@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Windows.Controls;
+using System.Windows.Media;
 using ApexDash.Core;
 using GameReaderCommon;
 using SimHub.Plugins;
@@ -14,7 +16,7 @@ namespace ApexDash
     [PluginName("Apex Dash")]
     [PluginDescription("Graba y analiza las vueltas para el dashboard Apex Dash")]
     [PluginAuthor("Apex Dash")]
-    public class ApexDashPlugin : IPlugin, IDataPlugin
+    public class ApexDashPlugin : IPlugin, IDataPlugin, IWPFSettingsV2
     {
         private static readonly string[] PropsIncidentes =
         {
@@ -27,6 +29,7 @@ namespace ApexDash
 
         private GrabadoraVueltas grabadora;
         private AlmacenReferencias almacen;
+        private HistorialVueltas historial;
         private Func<double?> incidentes;
         private Func<bool> mojado;
 
@@ -35,16 +38,28 @@ namespace ApexDash
 
         public PluginManager PluginManager { get; set; }
 
+        internal Ajustes Ajustes { get; private set; } = new Ajustes();
+        internal string Carpeta { get; private set; }
+        internal Resumen Resumen => grabadora?.Resumen;
+
+        public string LeftMenuTitle => "Apex Dash";
+        public ImageSource PictureIcon { get; } = Icono();
+
         public void Init(PluginManager pluginManager)
         {
             // SimHub da la ruta relativa a su carpeta
-            string carpeta = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                                          pluginManager.GetCommonStoragePath("ApexDash", "Referencias"));
-            almacen = new AlmacenReferencias(carpeta, (texto, e) => SimHub.Logging.Current.Error("Apex Dash: " + texto, e));
-            grabadora = new GrabadoraVueltas(almacen);
+            Carpeta = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, pluginManager.GetCommonStoragePath("ApexDash"));
+            Action<string, Exception> avisar = (texto, e) => SimHub.Logging.Current.Error("Apex Dash: " + texto, e);
+            almacen = new AlmacenReferencias(Path.Combine(Carpeta, "Referencias"), avisar);
+            historial = new HistorialVueltas(Path.Combine(Carpeta, "Historial"), avisar);
+            Ajustes = this.ReadCommonSettings("Ajustes", () => new Ajustes()) ?? new Ajustes();
+            grabadora = new GrabadoraVueltas(almacen, historial)
+            {
+                SoloSesion = Ajustes.SoloSesion, GuardarHistorial = Ajustes.GuardarHistorial,
+            };
             incidentes = LeerIncidentes;
             mojado = LeerMojado;
-            this.AddAction("BorrarReferencia", (a, b) => grabadora?.BorrarReferencia());
+            this.AddAction("BorrarReferencia", (a, b) => BorrarReferencia());
             this.AttachDelegate("VueltaJson", () => vueltaJson);
             SimHub.Logging.Current.Info("Apex Dash: plugin iniciado");
         }
@@ -77,6 +92,11 @@ namespace ApexDash
                     Juego = data.GameName,
                     Circuito = string.IsNullOrEmpty(d.TrackIdWithConfig) ? d.TrackNameWithConfig : d.TrackIdWithConfig,
                     Coche = string.IsNullOrEmpty(d.CarId) ? d.CarModel : d.CarId,
+                    Combustible = d.Fuel,
+                    UnidadCombustible = d.FuelUnit,
+                    TemperaturaPista = d.RoadTemperature,
+                    UnidadTemperatura = d.TemperatureUnit,
+                    EnBoxes = d.IsInPitLane > 0 || d.IsInPit > 0,
                     Incidentes = incidentes,
                     Mojado = mojado,
                 });
@@ -90,7 +110,37 @@ namespace ApexDash
             }
         }
 
-        public void End(PluginManager pluginManager) => almacen?.Cerrar();
+        public void End(PluginManager pluginManager)
+        {
+            almacen?.Cerrar();
+            historial?.Cerrar();
+        }
+
+        public Control GetWPFSettingsControl(PluginManager pluginManager) => new PanelAjustes(this);
+
+        internal void AplicarAjustes()
+        {
+            this.SaveCommonSettings("Ajustes", Ajustes);
+            var g = grabadora;
+            if (g == null) return;
+            g.SoloSesion = Ajustes.SoloSesion;
+            g.GuardarHistorial = Ajustes.GuardarHistorial;
+        }
+
+        internal void BorrarReferencia() => grabadora?.BorrarReferencia();
+
+        /// <summary>Icono del menu: un vertice de curva.</summary>
+        private static ImageSource Icono()
+        {
+            var lapiz = new Pen(Brushes.White, 3) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            var g = new DrawingGroup();
+            g.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new System.Windows.Rect(0, 0, 24, 24))));
+            g.Children.Add(new GeometryDrawing(null, lapiz, Geometry.Parse("M 3,20 L 12,4 L 21,20")));
+            g.Children.Add(new GeometryDrawing(Brushes.White, null, new EllipseGeometry(new System.Windows.Point(12, 17), 2.2, 2.2)));
+            var i = new DrawingImage(g);
+            i.Freeze();
+            return i;
+        }
 
         private bool LeerMojado()
         {

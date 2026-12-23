@@ -2,24 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
-using System.Threading.Tasks;
 using Newtonsoft.Json;
 
 namespace ApexDash.Core
 {
-    /// <summary>De que es la referencia: cada combinacion de juego, circuito y coche tiene la suya.</summary>
-    public sealed class Clave
-    {
-        public readonly string Juego, Circuito, Coche;
-
-        public Clave(string juego, string circuito, string coche) { Juego = juego; Circuito = circuito; Coche = coche; }
-
-        public bool Es(string juego, string circuito, string coche) =>
-            Juego == juego && Circuito == circuito && Coche == coche;
-    }
-
     /// <summary>Mejor vuelta con la que se compara. No se modifica una vez creada (se escribe desde otro hilo).</summary>
     internal sealed class Referencia
     {
@@ -48,12 +34,13 @@ namespace ApexDash.Core
         private readonly string carpeta;
         private readonly Action<string, Exception> avisar;
         private readonly Dictionary<string, Referencia> memoria = new Dictionary<string, Referencia>();
-        private Task cola = Task.CompletedTask;
+        private readonly ColaDisco cola;
 
         public AlmacenReferencias(string carpeta, Action<string, Exception> avisar)
         {
             this.carpeta = carpeta;
             this.avisar = avisar;
+            cola = new ColaDisco(avisar);
         }
 
         internal Referencia Leer(Clave c, bool mojado)
@@ -79,7 +66,7 @@ namespace ApexDash.Core
             memoria[ruta] = r;
             var a = new Archivo { Version = Version, Juego = c.Juego, Circuito = c.Circuito, Coche = c.Coche,
                                   Mojado = mojado, Fecha = DateTime.Now, Referencia = r };
-            Encolar("No se puede guardar la referencia " + ruta, () =>
+            cola.Encolar("No se puede guardar la referencia " + ruta, () =>
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(ruta));
                 // se escribe aparte y se cambia de golpe: un corte a medias no estropea la anterior
@@ -97,7 +84,7 @@ namespace ApexDash.Core
             {
                 string ruta = Ruta(c, mojado);
                 memoria[ruta] = null;
-                Encolar("No se puede borrar la referencia " + ruta, () =>
+                cola.Encolar("No se puede borrar la referencia " + ruta, () =>
                 {
                     if (!File.Exists(ruta)) return;
                     File.Copy(ruta, ruta + ".bak", true);
@@ -107,27 +94,10 @@ namespace ApexDash.Core
         }
 
         /// <summary>Espera a que terminen las escrituras pendientes.</summary>
-        public void Cerrar() => cola.Wait(3000);
-
-        private void Encolar(string siFalla, Action tarea)
-        {
-            cola = cola.ContinueWith(_ =>
-            {
-                try { tarea(); }
-                catch (Exception e) { avisar(siFalla, e); }
-            }, TaskScheduler.Default);
-        }
+        public void Cerrar() => cola.Cerrar();
 
         private string Ruta(Clave c, bool mojado) =>
-            Path.Combine(carpeta, Nombre(c.Juego), Nombre(c.Circuito), Nombre(c.Coche) + (mojado ? ".mojado" : ".seco") + ".json");
-
-        /// <summary>Nombre valido para Windows; la huella distingue los que quedarian iguales al limpiarlos.</summary>
-        private static string Nombre(string s)
-        {
-            string limpio = new string(s.Take(40).Select(x => char.IsLetterOrDigit(x) || x == '-' ? x : '_').ToArray());
-            using (var sha = SHA1.Create())
-                return limpio + "-" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(s)), 0, 4).Replace("-", "");
-        }
+            c.Ruta(carpeta) + (mojado ? ".mojado" : ".seco") + ".json";
 
         private static bool Completa(Referencia r)
         {

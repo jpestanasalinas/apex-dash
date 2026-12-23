@@ -8,7 +8,7 @@ namespace ApexDash.Core
     /// Una vuelta es NO VALIDA si el juego no le da tiempo oficial o la anula, o si sumas incidentes en ella.
     /// La referencia es la mejor vuelta valida; si aun no hay ninguna, la mejor no valida.
     /// Solo aqui (el JS no puede): con un almacen, la mejor valida se conserva entre sesiones, y se llevan
-    /// por separado las referencias de seco y mojado.
+    /// por separado las referencias de seco y mojado. Con un historial, anota cada vuelta y calcula el consumo.
     /// </summary>
     public class GrabadoraVueltas
     {
@@ -19,24 +19,44 @@ namespace ApexDash.Core
             public VueltaEnCurso Vuelta;
             public double Propio, OficialAnterior;
             public long DesdeMs;
+            public double? Consumo;
             public bool Contada;       // el contador de vueltas del juego la ha confirmado
         }
 
         private readonly AlmacenReferencias almacen;
+        private readonly HistorialVueltas historial;
         private Clave clave;           // null = aun no se sabe el circuito o el coche
         private volatile bool borrar;
 
         private int vueltas;
         private VueltaEnCurso actual;
         private Pendiente pendiente;
-        private readonly Referencia[] validas = new Referencia[2], noValidas = new Referencia[2];   // [seco, mojado]
+        private readonly Referencia[] validas = new Referencia[2], noValidas = new Referencia[2];   // de esta sesion: [seco, mojado]
+        private readonly Referencia[] guardadas = new Referencia[2];
         private bool hayPrevia;
         private double previaPos, previaTiempo;
         private long previaMs;
         private long adelantoMs;       // cuando se adelanto el contador a la posicion (0 = no)
         private string salida = "", mensaje = "";
 
-        public GrabadoraVueltas(AlmacenReferencias almacen = null) { this.almacen = almacen; }
+        // los cambia el panel de ajustes desde otro hilo
+        private volatile bool soloSesion, sinHistorial;
+        private volatile Resumen resumen;
+        private string unidad;
+
+        public GrabadoraVueltas(AlmacenReferencias almacen = null, HistorialVueltas historial = null)
+        {
+            this.almacen = almacen;
+            this.historial = historial;
+        }
+
+        /// <summary>Compara solo con las vueltas de esta sesion. La mejor se sigue guardando.</summary>
+        public bool SoloSesion { get => soloSesion; set => soloSesion = value; }
+
+        public bool GuardarHistorial { get => !sinHistorial; set => sinHistorial = !value; }
+
+        /// <summary>Lo guardado del circuito y coche actuales; null si aun no se conocen. Se puede leer desde otro hilo.</summary>
+        public Resumen Resumen => resumen;
 
         /// <summary>Olvida la referencia del circuito y coche actuales (se puede llamar desde otro hilo).</summary>
         public void BorrarReferencia() => borrar = true;
@@ -63,7 +83,6 @@ namespace ApexDash.Core
                     pendiente = null;
                     salida = mensaje = "";
                 }
-                CargarGuardadas();
                 actual = new VueltaEnCurso(m, false);
                 vueltas = m.Vueltas;
                 hayPrevia = false;
@@ -94,18 +113,29 @@ namespace ApexDash.Core
             if (clave != null && clave.Es(m.Juego, m.Circuito, m.Coche)) return false;
             bool otra = clave != null;
             clave = new Clave(m.Juego, m.Circuito, m.Coche);
-            if (!otra) CargarGuardadas();
+            for (int i = 0; i < 2; i++) guardadas[i] = almacen?.Leer(clave, i == 1);
+            unidad = m.UnidadCombustible;
+            Resumir(m.Mojado?.Invoke() ?? false);
             return otra;
         }
 
-        private void CargarGuardadas()
+        private void Resumir(bool mojado)
         {
-            if (almacen == null || clave == null) return;
-            for (int i = 0; i < 2; i++)
+            if (clave == null) return;
+            var vueltas = historial?.Leer(clave) ?? new RegistroVuelta[0];
+            resumen = new Resumen
             {
-                var g = almacen.Leer(clave, i == 1);
-                if (g != null && (validas[i] == null || g.Tiempo < validas[i].Tiempo)) validas[i] = g;
-            }
+                Clave = clave, Seco = guardadas[0]?.Tiempo ?? 0, Mojado = guardadas[1]?.Tiempo ?? 0,
+                Vueltas = vueltas, Consumo = HistorialVueltas.Consumo(vueltas, mojado, unidad), Unidad = unidad,
+            };
+        }
+
+        /// <summary>La mejor valida: de la sesion o, si se quiere, tambien de las guardadas.</summary>
+        private Referencia MejorValida(int pista)
+        {
+            var v = validas[pista];
+            var g = soloSesion ? null : guardadas[pista];
+            return g != null && (v == null || g.Tiempo < v.Tiempo) ? g : v;
         }
 
         private void Borrar()
@@ -114,6 +144,8 @@ namespace ApexDash.Core
             if (clave != null) almacen?.Borrar(clave);
             Array.Clear(validas, 0, 2);
             Array.Clear(noValidas, 0, 2);
+            Array.Clear(guardadas, 0, 2);
+            Resumir(actual?.Mojado ?? false);
             salida = "";
             mensaje = "Referencia borrada";
         }
@@ -132,6 +164,7 @@ namespace ApexDash.Core
                     Propio = previaTiempo + parte * (m.AhoraMs - previaMs) / 1000,
                     OficialAnterior = m.UltimaVuelta,
                     DesdeMs = m.AhoraMs,
+                    Consumo = actual.Consumo(m.Combustible),
                     Contada = adelantoMs > 0 && m.AhoraMs - adelantoMs < 5000,
                 };
             }
@@ -169,6 +202,23 @@ namespace ApexDash.Core
             pendiente = null;
             mensaje = "";
             Publicar(p.Vuelta, tiempo, motivo, mojado ? 1 : 0, m.LongitudPista);
+            Anotar(m, p, tiempo, motivo, mojado);
+        }
+
+        private void Anotar(Muestra m, Pendiente p, double tiempo, string motivo, bool mojado)
+        {
+            if (clave == null) return;
+            unidad = m.UnidadCombustible;
+            if (historial != null && !sinHistorial && tiempo > 0)
+                historial.Anadir(clave, new RegistroVuelta
+                {
+                    Fecha = DateTimeOffset.FromUnixTimeMilliseconds(m.AhoraMs).LocalDateTime,
+                    Tiempo = Math.Round(tiempo, 3), Motivo = motivo, Mojado = mojado, Boxes = p.Vuelta.Boxes,
+                    Consumo = p.Consumo, Unidad = p.Consumo.HasValue ? unidad : null,
+                    Pista = m.TemperaturaPista != 0 ? Math.Round(m.TemperaturaPista, 1) : (double?)null,
+                    UnidadPista = m.TemperaturaPista != 0 ? m.UnidadTemperatura : null,
+                });
+            Resumir(mojado);
         }
 
         private void Publicar(VueltaEnCurso vuelta, double tiempo, string motivo, int pista, double longitudPista)
@@ -177,20 +227,25 @@ namespace ApexDash.Core
             if (tiempo > 0)
             {
                 var cerrada = vuelta.Cerrar(tiempo);
-                var re = validas[pista] ?? noValidas[pista];
+                var valida = MejorValida(pista);
+                var re = valida ?? noValidas[pista];
                 o.Analisis = Ingeniero.Analizar(cerrada, tiempo, re?.Vuelta, re?.Tiempo ?? 0, motivo,
-                                                validas[pista] != null, longitudPista);
+                                                valida != null, longitudPista);
                 var mejores = motivo == "" ? validas : noValidas;
-                if (mejores[pista] == null || tiempo <= mejores[pista].Tiempo)
+                var nueva = new Referencia { Tiempo = tiempo, Vuelta = cerrada, Grafico = o.Ultima };
+                if (mejores[pista] == null || tiempo <= mejores[pista].Tiempo) mejores[pista] = nueva;
+                if (motivo == "" && almacen != null && clave != null
+                    && (guardadas[pista] == null || tiempo <= guardadas[pista].Tiempo))
                 {
-                    mejores[pista] = new Referencia { Tiempo = tiempo, Vuelta = cerrada, Grafico = o.Ultima };
-                    if (motivo == "" && clave != null) almacen?.Guardar(clave, pista == 1, mejores[pista]);
+                    guardadas[pista] = nueva;
+                    almacen.Guardar(clave, pista == 1, nueva);
                 }
             }
-            var b = validas[pista] ?? noValidas[pista];
+            var mejor = MejorValida(pista);
+            var b = mejor ?? noValidas[pista];
             o.Referencia = b?.Grafico;
             o.TiempoReferencia = b?.Tiempo ?? 0;
-            o.ReferenciaValida = validas[pista] != null;
+            o.ReferenciaValida = mejor != null;
             salida = JsonConvert.SerializeObject(o);
         }
 
@@ -209,6 +264,7 @@ namespace ApexDash.Core
             c.Lecturas[i]++;
             // nada mas cruzar meta el juego aun puede dar el estado de la vuelta anterior
             if (m.Anulada && pos > 0.05) c.Anulada = true;
+            c.Combustible(m);
             if (m.Abs) c.Abs[i]++;
             if (m.Tc) c.Tc[i]++;
         }
@@ -217,8 +273,7 @@ namespace ApexDash.Core
         private string Resultado(string estado)
         {
             if (salida != "") return salida;
-            // antes de la primera vuelta, una referencia solo puede venir del disco
-            var guardada = actual == null ? null : validas[actual.Mojado ? 1 : 0];
+            var guardada = actual == null || soloSesion ? null : guardadas[actual.Mojado ? 1 : 0];
             return JsonConvert.SerializeObject(new
             {
                 st = (mensaje != "" ? mensaje + ". " : "") + estado
