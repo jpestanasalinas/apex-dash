@@ -170,7 +170,7 @@ def pedal_traces(l, t, w, h):
     it = [rect("Pedales bg", l, t, w, h)]
     it.append(text("Pedales lbl acel", l + 12, t + 6, w / 2 - 12, 26, 18, static="ACELERADOR",
                    color=GREEN, align=0))
-    it.append(text("Pedales lbl freno", l + w / 2, t + 6, w / 2 - 12, 26, 18, static="FRENO",
+    it.append(text("Pedales lbl freno", l + w / 2, t + 6, w / 2 - 44, 26, 18, static="FRENO",
                    color=RED, align=2))
     gt, gh = t + 34, h - 44
     for frac in (0.5,):  # linea guia al 50 %
@@ -180,6 +180,35 @@ def pedal_traces(l, t, w, h):
     it.append(chart("Traza freno", l + 10, gt, w - 20, gh,
                     f"isnull([{G}Brake],0)", RED))
     return it
+
+
+def map_dot(size, border, color, border_color, font_size):
+    """Punto de un coche en el mapa: diametro, borde y dorsal de posicion."""
+    return {"LabelFont": FONT, "LabelFontSize": float(font_size), "LabelColor": "#FF000000",
+            "DotColor": color, "DotRadius": float(size), "DotBorderThickness": float(border),
+            "DotBordercolor": border_color}
+
+
+def track_map(l, t, w, h):
+    """Mapa del circuito entero con la posicion de todos los coches (lo genera SimHub)."""
+    m = base("GeneratedStaticMapItem", "Mapa", l + 8, t + 34, w - 16, h - 40)
+    m.update({
+        # asfalto claro con borde oscuro; los sectores alternan dos tonos
+        "TrackColor": "#FFD5DCE4", "AlternateTrackSectorColor": "#FF77828F", "TrackWidth": 20.0,
+        "TrackBorderColor": "#FF2A313B", "TrackBorderWidth": 5.0, "MapShadow": True,
+        "StartLine": {"Enabled": True, "Color": RED, "Width": 10.0, "Height": 52.0},
+        # rivales con el color de su clase; el jugador mas grande, en cian y con aro blanco
+        "OverrideColorsWithCarClassColors": True, "DisableAutomaticPlayerClassStyle": True,
+        "OpponentStyle": map_dot(22, 2, WHITE, "#FF000000", 13),
+        "PlayerStyle": map_dot(30, 4, ACCENT, WHITE, 16),
+    })
+    name = text("Mapa lbl", l + 14, t + 6, w - 80, 28, 18, color=LABEL, align=0, bold=True,
+                expr=f"isnull([{G}TrackName],'MAPA')")
+    return [rect("Mapa bg", l, t, w, h), name, m]
+
+
+# vistas del panel inferior derecho de Carrera (se alternan tocando)
+RIGHT_VIEWS = [pedal_traces, track_map]
 
 
 def triple_block(name, l, t, w, h, items, size=30):
@@ -572,7 +601,7 @@ def remap_race_rows(items):
     return items
 
 
-def race(view=0, next_sid=None):
+def race(view=0, right=0, next_left=None, next_right=None):
     it = []  # sin luces de cambio: ya las tiene el volante
     # zona superior: y 64..570 ; fila inferior: y 580..700
     # izquierda: estado del coche con iconos (luces, limpia, motor)
@@ -605,7 +634,9 @@ def race(view=0, next_sid=None):
     ])
     # iRating estimado y tendencia de Safety Rating, lado a lado
     it += rating_cells(836, 184, 205, 110, 10)
-    it += pedal_traces(836, 304, 420, 266)
+    # derecha abajo: panel intercambiable (pedales / mapa)
+    it += RIGHT_VIEWS[right](836, 304, 420, 266)
+    it += page_dots(836, 304, 420, right, n=len(RIGHT_VIEWS))
     # fila inferior izquierda: TC, ABS, BB, MAP
     aids = [("TC", "TCLevel", "0"), ("ABS", "ABSLevel", "0"), ("BB", "BrakeBias", "0.0"), ("MAP", "EngineMap", "0")]
     aw = (802 - 3 * 10) / 4
@@ -630,8 +661,10 @@ def race(view=0, next_sid=None):
     ], size=38)
     it += adjust_popup(24, 184, 420, 386)  # tapa el panel izquierdo, no la marcha ni el delta
     # reparto vertical final: fila superior baja (TOP_ROW px) y el resto para los paneles de abajo
-    if next_sid:  # la zona tactil va encima de todo
-        it.append(goto_button("Toque panel izquierdo", 24, 184, 420, 386, next_sid))
+    if next_left:  # las zonas tactiles van encima de todo
+        it.append(goto_button("Toque panel izquierdo", 24, 184, 420, 386, next_left))
+    if next_right:
+        it.append(goto_button("Toque panel derecho", 836, 304, 420, 266, next_right))
     remap_race_rows(it)
     return flag_frame() + it
 
@@ -735,10 +768,16 @@ def relatives():
 
 
 def build(outdir):
-    sids = [gid() for _ in LEFT_VIEWS]
-    race_names = ["Carrera", "Carrera - Relative", "Carrera - Tiempos"]
-    race_screens = [screen(race_names[v], race(v, sids[(v + 1) % len(sids)]), 0 if v == 0 else 9,
-                           sid=sids[v], ingame=(v == 0)) for v in range(len(sids))]
+    # una pantalla de Carrera por cada combinacion de panel izquierdo y derecho:
+    # cada toque cambia su panel y conserva el otro
+    nl, nr = len(LEFT_VIEWS), len(RIGHT_VIEWS)
+    sids = [[gid() for _ in LEFT_VIEWS] for _ in RIGHT_VIEWS]
+    left_names = ["Carrera", "Carrera - Relative", "Carrera - Tiempos"]
+    right_names = ["", " - Mapa"]
+    race_screens = [screen(left_names[v] + right_names[r],
+                           race(v, r, sids[r][(v + 1) % nl], sids[(r + 1) % nr][v]),
+                           0 if (v, r) == (0, 0) else 9, sid=sids[r][v], ingame=(v, r) == (0, 0))
+                    for r in range(nr) for v in range(nl)]
     import pitwall_apex
     pit = pitwall_apex.pitwall_screens(screen, [gid() for _ in pitwall_apex.TABS])
     # rotacion normal: Carrera, Pitwall (Clasificacion), Neumaticos, Estrategia

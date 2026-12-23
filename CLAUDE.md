@@ -43,7 +43,7 @@ Los artefactos generados **están versionados** (`Apex Dash/*.djson*` y `Apex Da
 ### Pantallas y navegación
 
 - Rotación con los botones de página de SimHub: Carrera, Pitwall (Clasificación), Neumáticos, Estrategia (índices 0–3 en `InGameScreensIndexs`/`IdleScreensIndexs` de la metadata).
-- Las vistas alternativas de Carrera (`LEFT_VIEWS`: gaps, relative, tiempos) y las demás pestañas del Pitwall son pantallas extra al final de la lista, con `ingame=False`, a las que se llega tocando (`goto_button` con `ScreenId`). Al añadir pantallas a la rotación, actualiza esos índices de la metadata en `build()`.
+- Las vistas alternativas de Carrera (una pantalla por cada combinación de `LEFT_VIEWS`: gaps, relative, tiempos, y `RIGHT_VIEWS`: pedales, mapa) y las demás pestañas del Pitwall son pantallas extra al final de la lista, con `ingame=False`, a las que se llega tocando (`goto_button` con `ScreenId`). Al añadir pantallas a la rotación, actualiza esos índices de la metadata en `build()`.
 - `relatives()` en `generar_apex_dash.py` ya no se usa (lo sustituyó el Pitwall); el comentario de cabecera del archivo está desactualizado en eso.
 
 ### Ajustes habituales
