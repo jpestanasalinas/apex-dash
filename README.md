@@ -21,7 +21,7 @@ La pantalla principal durante la conducción.
 - **Centro:** marcha, velocidad y RPM.
 - **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa):
   1. Gap con el coche de delante y el de detrás.
-  2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating, logo de la marca del coche y gap. Licencia, SR e iRating solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
+  2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating, logo de la marca del coche y gap. Si otro coche tiene bandera negra, de avería o está descalificado, su tarjeta se rodea del color de la bandera (blanco, naranja o rojo) y junto al iRating sale una etiqueta con el icono. Licencia, SR, iRating y banderas solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
   3. Tiempos: predicha, última y mejor.
 
   | Relative | Tiempos |
@@ -127,7 +127,7 @@ python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
 | [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 400 tramos y guarda velocidad, acelerador, freno, tiempo de paso y actuación de ABS y TC; da la telemetría de la última vuelta y la mejor y el análisis de la pestaña Ingeniero. |
 | [`avisos_ajustes.js`](avisos_ajustes.js) | Variable del dashboard que detecta los cambios de TC, ABS, reparto de frenada y mapa motor para el aviso en Carrera. |
 | [`meteo_sesion.js`](meteo_sesion.js) | Variable del dashboard que guarda una muestra por minuto de las condiciones meteorológicas para la pestaña Meteo. |
-| [`relative_pilotos.js`](relative_pilotos.js) | Variable del dashboard que reúne el dorsal, la licencia, el SR y el iRating de los coches del relative, y la marca del coche de cada piloto. |
+| [`relative_pilotos.js`](relative_pilotos.js) | Variable del dashboard que reúne el dorsal, la licencia, el SR, el iRating y la bandera de los coches del relative, y la marca del coche de cada piloto. |
 | [`logos_apex.py`](logos_apex.py) | Prepara los logos de `logos/` (siluetas blancas a partir de [Simple Icons](https://simpleicons.org) y [car-logos-dataset](https://github.com/filippofilip95/car-logos-dataset); marcas registradas de sus propietarios). |
 | [`plugin/`](plugin) | Plugin opcional de SimHub en C# que sustituye a `grabadora_vueltas.js`, y sus tests. |
 | [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas, motor y bandera a cuadros. |

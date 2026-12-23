@@ -410,6 +410,12 @@ REL_NAME_SIZE = 22
 REL_CHAR = REL_NAME_SIZE * 0.6      # ancho real de una letra en Cousine (ancho fijo)
 
 
+# banderas del relative: (fondo de la tarjeta, color del aro y la etiqueta, color del texto, texto)
+REL_FLAGS = {"black": ("#FF050607", "#FFF2F4F6", "#FF000000", "NEGRA"),
+             "repair": ("#FF22160C", "#FFFF7A00", "#FF000000", "AVERÍA"),
+             "dq": ("#FF250E14", "#FFFF3B55", "#FFFFFFFF", "DQ")}
+
+
 def left_relative(l, t, w, h):
     """Una tarjeta por coche: posicion, nombre y dorsal, licencia+SR e iRating, y gap."""
     # las medidas estan en pixeles reales del panel; X/Y las pasan a coordenadas de diseno
@@ -455,6 +461,13 @@ def left_relative(l, t, w, h):
             name = f"String($prop('{s_}_Name') || '')"
             shown = f"return {name} !== '';"
             it.append(rect(r + " bg", X(6), y, (wp - 12) / SX, rh, bg="#FF151A21", radius=8))
+            # con bandera, la tarjeta se rodea de su color y se tine por dentro
+            flag = f"{JS_REL} const fl = root.c.d ? root.c.d['{slot}'].f : ''; "
+            pick = lambda n: f"return fl ? ({json.dumps(REL_FLAGS)})[fl][{n}] : '';"
+            it.append(bind(rect(r + " flag aro", X(6), y, (wp - 12) / SX, rh, bg=WHITE, radius=8), Visible=flag + "return !!fl;",
+                           BackgroundColor=flag + pick(1)))
+            it.append(bind(rect(r + " flag fondo", X(8), y + Y(2), (wp - 16) / SX, rh - Y(4), bg="#FF000000", radius=7),
+                           Visible=flag + "return !!fl;", BackgroundColor=flag + pick(0)))
 
         # caja de posicion, con una raya del color de la clase
         it.append(bind(box(r + " caja", 13, y + Y(7), 46, 40, ACCENT if me else "#FF232A34"), Visible=shown))
@@ -489,6 +502,17 @@ def left_relative(l, t, w, h):
         it.append(txt(r + " ir", 148, 39.5, 52, 15, y, f"{data} return d.r;", color="#FFC3CBD4", align=0))
         it.append(bind(txt(r + " ir lbl", 196, 40, 24, 11, y, "return 'iR';", color="#FF66717E", align=0),
                        Visible=f"{data} return d.r !== '';"))
+
+        # bandera del otro coche: etiqueta con su icono
+        if not me:
+            pill = box(r + " flag", 230, y + Y(28), 108, 23, WHITE, radius=11)
+            it.append(bind(pill, Visible=flag + "return !!fl;", BackgroundColor=flag + pick(1)))
+            for key in REL_FLAGS:
+                im = image(f"{r} flag {key}", f"apex_rel_{key}", X(236), y + Y(29), 21, Y(21))
+                im.update({"Left": X(236) * SX, "Width": 21.0})
+                it.append(bind(im, Visible=flag + f"return fl === '{key}';"))
+            lbl = txt(r + " flag txt", 259, 39.5, 74, 13, y, flag + pick(3), color="#FF000000")
+            it.append(bind(lbl, TextColor=flag + pick(2)))
 
         brand = f"{JS_REL} return root.c.d ? root.c.d['{slot or 'me'}'].c : '';"
         it += brand_logo(r + " marca", X(wp - 154), y + (rh - Y(32)) / 2, 46, Y(32), brand)

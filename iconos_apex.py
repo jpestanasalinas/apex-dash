@@ -70,6 +70,19 @@ def checkered(w=465, h=90, side=22.5):
     return im.resize((w, h), Image.LANCZOS)
 
 
+def wave_flag(cloth, pole, disc=None):
+    """Bandera ondeando para las tarjetas del relative; con disc es la de averia (la "meatball")."""
+    im = _canvas(); d = ImageDraw.Draw(im)
+    d.rounded_rectangle([14 * K, 8 * K, 25 * K, 122 * K], radius=5 * K, fill=pole)
+    xs = range(25, 117)
+    onda = lambda x: 10 * math.sin((x - 25) / 91 * 2 * math.pi)
+    d.polygon([(x * K, (22 + onda(x)) * K) for x in xs] +
+              [(x * K, (84 + onda(x)) * K) for x in reversed(xs)], fill=cloth)
+    if disc:
+        d.ellipse([51 * K, 33 * K, 91 * K, 73 * K], fill=disc)
+    return _finish(im)
+
+
 def all_icons(colors):
     """Devuelve {nombre: bytes_png} para cada icono y estado."""
     out = {}
@@ -81,5 +94,9 @@ def all_icons(colors):
     }
     for name, (fn, col) in specs.items():
         buf = io.BytesIO(); fn(col).save(buf, "PNG", optimize=True); out[name] = buf.getvalue()
+    for name, args in (("apex_rel_black", ("#000000", "#000000")),
+                       ("apex_rel_repair", ("#000000", "#000000", "#FF7A00")),
+                       ("apex_rel_dq", ("#000000", "#FFFFFF"))):
+        buf = io.BytesIO(); wave_flag(*args).save(buf, "PNG", optimize=True); out[name] = buf.getvalue()
     buf = io.BytesIO(); checkered().save(buf, "PNG", optimize=True); out["apex_bandera_cuadros"] = buf.getvalue()
     return out
