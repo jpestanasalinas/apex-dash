@@ -10,18 +10,24 @@ El dashboard no se edita a mano en el editor de SimHub: lo genera un script de P
 
 ## Pantallas
 
-Las cuatro pantallas principales rotan con los botones de página de SimHub. Las subpantallas se abren tocando el propio dashboard.
+Las cuatro pantallas principales (Carrera, Pitwall, Neumáticos y Estrategia) rotan con los botones de página de SimHub. Las subpantallas se abren tocando el propio dashboard.
 
 ### Carrera
 
 La pantalla principal durante la conducción.
 
 - **Fila superior:** iconos de estado del coche (luces, limpiaparabrisas, motor apagado/contacto/arrancado), incidentes con el límite de la sesión, delta en vivo frente a la mejor vuelta, tiempo de sesión, posición y vuelta.
+- **Sectores:** bajo el delta, una barra por sector del circuito: morado si es la mejor de la sesión en tu clase, verde si es tu mejor y amarillo si es más lento. El sector en curso aparece en gris y los pendientes muestran, atenuado, el color de la vuelta anterior.
 - **Centro:** marcha, velocidad y RPM.
 - **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa):
   1. Gap con el coche de delante y el de detrás.
-  2. Relative compacto de ±3 coches, con el color de su clase.
+  2. Relative compacto de ±3 coches, con el color de su clase. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
   3. Tiempos: predicha, última y mejor.
+
+  | Relative | Tiempos |
+  |---|---|
+  | ![Carrera - Relative](docs/img/carrera-relative.png) | ![Carrera - Tiempos](docs/img/carrera-tiempos.png) |
+
 - **Derecha:** cambio estimado de iRating en carrera (por clase, con la fórmula tipo Elo que ha reconstruido la comunidad), tendencia orientativa del Safety Rating según las curvas por incidente (▲ sube, = se mantiene, ▼ baja) y un panel intercambiable.
 - **Panel derecho intercambiable:** al tocarlo alterna entre:
   1. Gráfica en vivo de acelerador (verde) y freno (rojo).
@@ -35,9 +41,17 @@ La pantalla principal durante la conducción.
 
 Pantalla con cinco pestañas táctiles en la barra lateral. Al llegar desde la rotación se abre en **Clasificación**; las demás se abren tocando su botón. El relative de los coches que tienes cerca está en el panel izquierdo de Carrera.
 
-| Vueltas | Sesión |
+| Clasificación | Vueltas |
 |---|---|
-| ![Pitwall - Vueltas](docs/img/pitwall-vueltas.png) | ![Pitwall - Sesión](docs/img/pitwall-sesion.png) |
+| ![Pitwall - Clasificación](docs/img/pitwall-clasificacion.png) | ![Pitwall - Vueltas](docs/img/pitwall-vueltas.png) |
+
+| Sesión | Ingeniero |
+|---|---|
+| ![Pitwall - Sesión](docs/img/pitwall-sesion.png) | ![Pitwall - Ingeniero](docs/img/pitwall-ingeniero.png) |
+
+| Meteo | |
+|---|---|
+| ![Pitwall - Meteo](docs/img/pitwall-meteo.png) | |
 
 - **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, piloto, licencia/iRating, última y mejor vuelta y gap al líder.
 - **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
@@ -86,10 +100,12 @@ python generar_apex_dash.py "C:\Program Files (x86)\SimHub\DashTemplates"
 | Archivo | Qué hace |
 |---|---|
 | [`generar_apex_dash.py`](generar_apex_dash.py) | Script principal: paleta, componentes reutilizables y las pantallas Carrera, Neumáticos y Estrategia. |
-| [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Clasificación, Vueltas, Sesión, Ingeniero). |
+| [`pitwall_apex.py`](pitwall_apex.py) | Pantalla Pitwall y sus pestañas (Clasificación, Vueltas, Sesión, Ingeniero, Meteo). |
 | [`grabadora_vueltas.js`](grabadora_vueltas.js) | Variable del dashboard que divide la vuelta en 400 tramos y guarda velocidad, acelerador, freno, tiempo de paso y actuación de ABS y TC; da la telemetría de la última vuelta y la mejor y el análisis de la pestaña Ingeniero. |
+| [`avisos_ajustes.js`](avisos_ajustes.js) | Variable del dashboard que detecta los cambios de TC, ABS, reparto de frenada y mapa motor para el aviso en Carrera. |
 | [`meteo_sesion.js`](meteo_sesion.js) | Variable del dashboard que guarda una muestra por minuto de las condiciones meteorológicas para la pestaña Meteo. |
-| [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas y motor. |
+| [`iconos_apex.py`](iconos_apex.py) | Dibuja los iconos PNG de luces, limpiaparabrisas, motor y bandera a cuadros. |
+| [`portada_apex.py`](portada_apex.py) | Dibuja la portada que SimHub muestra en la lista de dashboards. |
 
 ### Ajustes
 
