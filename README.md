@@ -6,7 +6,7 @@ El dashboard no se edita a mano en el editor de SimHub: lo genera un script de P
 
 ![Pantalla Carrera](docs/img/carrera.png)
 
-> Las capturas están hechas sin juego en marcha, por eso los valores aparecen vacíos (`--`, `0`). La excepción es el relative, que está dibujado con datos inventados.
+> Las capturas están hechas sin juego en marcha, por eso los valores aparecen vacíos (`--`, `0`). Las excepciones son el relative y la clasificación, dibujados con datos inventados.
 
 ## Pantallas
 
@@ -53,7 +53,7 @@ Pantalla con cinco pestañas táctiles en la barra lateral. Al llegar desde la r
 |---|---|
 | ![Pitwall - Meteo](docs/img/pitwall-meteo.png) | |
 
-- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, piloto, licencia/iRating, última y mejor vuelta y gap al líder.
+- **Clasificación:** 11 filas de la clasificación centradas en tu posición, con posición, clase, dorsal, piloto, licencia con su Safety Rating, iRating, última y mejor vuelta y gap al líder.
 - **Vueltas:** tus últimas 5 vueltas, sectores (última y mejor) y la **telemetría de vuelta**: velocidad, acelerador y freno a lo largo del circuito, comparando la última vuelta con la mejor.
 - **Sesión:** circuito, tipo de sesión, tiempo restante, posición, temperaturas de pista y aire, mejores vueltas y resumen de combustible.
 - **Ingeniero:** al cerrar cada vuelta detecta las curvas por los mínimos de velocidad y compara la última vuelta con tu mejor vuelta anterior, curva a curva: tiempo perdido o ganado, velocidad mínima, punto de frenada y de gas a fondo (en metros), y cuánto actúan el ABS en la frenada y el TC en la salida. Ordena las curvas de la que más tiempo pierde a la que menos y da un consejo para cada una. Los porcentajes de ABS y TC dependen de que el juego publique cuándo actúan. El tiempo de cada vuelta lo cronometra el propio dashboard, así que también se analizan las vueltas que el juego invalida (salidas de pista); se marcan como **NO VALIDA** si el juego no les da tiempo oficial o si sumas incidentes, y solo sirven de referencia mientras no tengas ninguna vuelta válida.

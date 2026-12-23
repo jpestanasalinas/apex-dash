@@ -1,5 +1,7 @@
 # Pantalla PITWALL de Apex Dash: pestañas táctiles CLASIFICACION, VUELTAS, SESION, INGENIERO y METEO.
 # Cada pestaña es una pantalla; la barra superior salta entre ellas.
+import json
+
 import generar_apex_dash as g
 from generar_apex_dash import (G, C, P, PANEL, LABEL, WHITE, ACCENT, GREEN, RED, YELLOW,
                                rect, text, label, cell, chart, js, goto_button, flag_overlay, laptime_behavior,
@@ -70,6 +72,28 @@ def header(cols, t):
     return [label(f"Cab {n}", l, t, w, n, align=a) for n, l, w, a in cols]
 
 
+def license_cells(prefix, l, y, rh, pre):
+    """Licencia en dos tonos (letra y SR) e iRating, con el mismo estilo que el relative."""
+    lic = f"{pre} const s = String(driverlicencestring(p) || '').trim(); const c = s.charAt(0).toUpperCase();"
+    ir = f"{pre} const r = parseFloat(driveriracingirating(p));"
+    bg = json.dumps({k: v[0] for k, v in g.LICENSES.items()})
+    ink = json.dumps({k: v[1] for k, v in g.LICENSES.items()})
+    top, h = y + (rh - 28) / 2, 28
+
+    has = f"{pre.replace('return ' + chr(39) * 2, 'return false')} return String(driverlicencestring(p) || '').trim() !== '';"
+    sr_bg = rect(prefix + " sr bg", l, top, 82, h, bg="#FF2A323D", radius=4)
+    sr_bg["Bindings"] = {"Visible": js(has)}
+    lic_bg = jrect(prefix + " lic bg", l, top, 26, h, f"{lic} return ({bg})[c] || '#FF2A323D';", bg="#00000000")
+    lic_bg["Bindings"]["Visible"] = js(has)
+    return [sr_bg, lic_bg,
+            jtext(prefix + " lic", l, top, 26, h, 18, f"{lic} return c;", align=1, bold=True,
+                  color_body=f"{lic} return ({ink})[c] || '{WHITE}';"),
+            jtext(prefix + " sr", l + 26, top, 56, h, 18,
+                  f"{lic} const m = s.match(/\\d+(\\.\\d+)?/); return m ? m[0] : '';", align=1, bold=True),
+            jtext(prefix + " ir", l + 90, y, 80, rh, 20,
+                  f"{ir} return r > 0 ? (r / 1000).toFixed(1) + 'k' : '';", color="#FFC3CBD4")]
+
+
 def driver_row(prefix, i, y, rh, pos_js, is_me_js, gap_js, cols, show_class=True):
     """Fila de piloto. pos_js: expresion JS que da la posicion de clasificacion (leaderboard)."""
     pre = f"{JS_FMT_LAP} {JS_NUM} const p = {pos_js}; const me = {is_me_js};"
@@ -84,13 +108,13 @@ def driver_row(prefix, i, y, rh, pos_js, is_me_js, gap_js, cols, show_class=True
         "CL": f"{pre} {empty} const c = driverclassposition(p); return c ? 'C' + c : '';",
         "#": f"{pre} {empty} const n = drivercarnumber(p); return n ? '#' + n : '';",
         "PILOTO": f"{pre} {empty} return me ? 'TU' : String(drivername(p) || '');",
-        "LIC / iR": f"{pre} {empty} const l = driverlicencestring(p) || ''; const r = driveriracingirating(p);"
-                    f" return (l + (r ? '  ' + (r >= 1000 ? (r / 1000).toFixed(1) + 'k' : r) : '')).trim();",
         "ULTIMA": f"{pre} {empty} return fl(driverlastlap(p));",
         "MEJOR": f"{pre} {empty} return fl(driverbestlap(p));",
         "GAP": f"{pre} {empty} {gap_js}",
     }
     for n, l, w, a in cols:
+        if n == "LIC / iR":
+            it += license_cells(f"{prefix} {i}", l, y, rh, f"{pre} {empty}")
         if n not in cells:
             continue
         color_body = None
@@ -99,7 +123,7 @@ def driver_row(prefix, i, y, rh, pos_js, is_me_js, gap_js, cols, show_class=True
                           f" return s.startsWith('-') ? '{RED}' : '{GREEN}';")
         elif n == "CL":
             color_body = f"{pre} if (p === null || p < 1) return '{LABEL}'; return drivercarclasscolor(p) || '{LABEL}';"
-        elif n in ("#", "LIC / iR"):
+        elif n == "#":
             color_body = f"{pre} return me ? '{ACCENT}' : '{LABEL}';"
         elif n == "MEJOR":
             color_body = f"{pre} return '{PURPLE}';"
