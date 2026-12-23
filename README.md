@@ -24,6 +24,7 @@ La pantalla principal durante la conducción.
   3. Tiempos: predicha, última y mejor.
 - **Derecha:** cambio estimado de iRating en carrera (por clase, con la fórmula tipo Elo que ha reconstruido la comunidad), tendencia orientativa del Safety Rating según las curvas por incidente (▲ sube, = se mantiene, ▼ baja) y una gráfica en vivo de acelerador (verde) y freno (rojo).
 - **Fila inferior:** TC, ABS, reparto de frenada y mapa motor (TC y ABS se iluminan cuando actúan); combustible, consumo medio y vueltas restantes.
+- **Aviso de ajustes:** al cambiar TC, ABS, reparto de frenada o mapa motor, el panel izquierdo muestra en grande durante 2,5 s el ajuste, su valor nuevo y si sube o baja, y la celda correspondiente se rellena con el mismo color.
 - **Marco de bandera:** el borde de la pantalla toma el color de la bandera activa (verde, amarilla, azul, blanca, negra, a cuadros).
 - Aviso parpadeante de **PIT LIMITER**.
 

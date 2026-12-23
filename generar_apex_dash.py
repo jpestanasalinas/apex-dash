@@ -512,6 +512,41 @@ def sector_bars(l, t, w, h, gap=6.0):
     return it
 
 
+# ---------- avisos al cambiar ajustes en el coche ----------
+# color de cada ajuste, tanto en el aviso grande como en su celda
+ADJUST_COLORS = {"TC": "#FF2979FF", "ABS": YELLOW, "BB": "#FFFF9100", "MAP": GREEN}
+JS_ADJ = "const a = String($prop('variable.apxadj') || '').split('|');"
+
+
+def js_text(name, l, t, w, h, size, expr, visible):
+    it = text(name, l, t, w, h, size, color="#FF000000", bold=True)
+    it["Bindings"] = {"Text": js(expr), "Visible": js(visible)}
+    return it
+
+
+def adjust_popup(l, t, w, h):
+    """Aviso grande sobre el panel izquierdo: ajuste, valor nuevo y si sube o baja."""
+    shown = f"{JS_ADJ} return a[0] !== '';"
+    bg = rect("Aviso bg", l, t, w, h)
+    bg["Bindings"] = {"Visible": js(shown),
+                      "BackgroundColor": js(f"{JS_ADJ} return ({json.dumps(ADJUST_COLORS)})[a[0]] || '{PANEL}';")}
+    return [bg,
+            js_text("Aviso nombre", l, t + 20, w, 80, 64, f"{JS_ADJ} return a[0];", shown),
+            js_text("Aviso valor", l, t + 100, w, 190, 150, f"{JS_ADJ} return a[1] || '';", shown),
+            js_text("Aviso sentido", l, t + 290, w, 80, 56,
+                    f"{JS_ADJ} return a[2] === '1' ? '\\u25B2 SUBE' : '\\u25BC BAJA';", shown)]
+
+
+def adjust_highlight(key, l, t, w, h):
+    """Celda del ajuste rellena con su color mientras dura el aviso."""
+    shown = f"{JS_ADJ} return a[0] === '{key}';"
+    bg = rect(f"Aviso {key} celda", l, t, w, h, bg=ADJUST_COLORS[key])
+    bg["Bindings"] = {"Visible": js(shown)}
+    return [bg,
+            js_text(f"Aviso {key} lbl", l, t + 6, w, 30, 20, f"return '{key}';", shown),
+            js_text(f"Aviso {key} valor", l, t + 34, w, h - 40, 56, f"{JS_ADJ} return a[1] || '';", shown)]
+
+
 # ---------- PANTALLA 1: CARRERA ----------
 TOP_ROW = 84  # alto real de la fila superior de Carrera (antes ~117)
 
@@ -584,6 +619,7 @@ def race(view=0, next_sid=None):
                       label_color_expr=f"if({on}, '#FF000000', '{LABEL}')")
         it += cell(f"Ayuda {lab}", 24 + i * (aw + 10), 580, aw, 120, lab,
                    f"if(isnull([{G}{prop}],-1) < 0, '--', format([{G}{prop}],'{fmt}'))", size=46, **kw)
+        it += adjust_highlight(lab, 24 + i * (aw + 10), 580, aw, 120)
     # fila inferior derecha (bajo la columna derecha): LITROS, AVG, LAPS en un solo bloque
     RL = f"isnull([{C}Fuel_RemainingLaps],0)"
     it += triple_block("Fuel", 836, 580, 420, 120, [
@@ -592,6 +628,7 @@ def race(view=0, next_sid=None):
         ("LAPS", 140, f"if({RL} <= 0, '--', format({RL},'0.0'))",
          f"if({RL} > 0 and {RL} < 2, '{RED}', '{WHITE}')"),
     ], size=38)
+    it += adjust_popup(24, 184, 420, 386)  # tapa el panel izquierdo, no la marcha ni el delta
     # reparto vertical final: fila superior baja (TOP_ROW px) y el resto para los paneles de abajo
     if next_sid:  # la zona tactil va encima de todo
         it.append(goto_button("Toque panel izquierdo", 24, 184, 420, 386, next_sid))
@@ -709,11 +746,16 @@ def build(outdir):
                + race_screens[1:] + pit[1:])
     dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,
             "Screens": screens}
-    # grabadora de vueltas: variable del dashboard que se evalua siempre, este en la pantalla que este
-    rec = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "grabadora_vueltas.js"), encoding="utf-8").read()
-    dash["Variables"] = {"DashboardVariables": [{
-        "VariableName": "apxrec", "EvaluateOnlyOnce": False, "OverrideWithParentDashboardVariableWhenAvailable": False,
-        "ValueExpression": {"JSExt": 1, "Interpreter": 1, "Expression": rec}, "EvaluateBeforeScreenRoles": True}]}
+    # variables del dashboard que se evaluan siempre, este en la pantalla que este:
+    # grabadora de vueltas y avisos de ajustes en el coche
+    def variable(var, filename):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), filename), encoding="utf-8") as fh:
+            code = fh.read()
+        return {"VariableName": var, "EvaluateOnlyOnce": False, "OverrideWithParentDashboardVariableWhenAvailable": False,
+                "ValueExpression": {"JSExt": 1, "Interpreter": 1, "Expression": code}, "EvaluateBeforeScreenRoles": True}
+
+    dash["Variables"] = {"DashboardVariables": [variable("apxrec", "grabadora_vueltas.js"),
+                                                variable("apxadj", "avisos_ajustes.js")]}
     meta = {"Category": None, "Title": NAME, "Description": "Dashboard propio para iRacing y AC EVO",
             "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3],
             "IdleScreensIndexs": [0, 1, 2, 3], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,
