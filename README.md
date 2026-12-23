@@ -10,7 +10,7 @@ El dashboard no se edita a mano en el editor de SimHub: lo genera un script de P
 
 ## Pantallas
 
-Las cuatro pantallas principales (Carrera, Pitwall, Neumáticos y Estrategia) rotan con los botones de página de SimHub. Las subpantallas se abren tocando el propio dashboard.
+Las cuatro pantallas principales (Carrera, Pitwall, Neumáticos y Estrategia) rotan con los botones de página de SimHub. Las subpantallas se abren tocando el propio dashboard. Con el plugin, el sitio de Carrera lo ocupa Qualy o Práctica según la sesión.
 
 ### Espera
 
@@ -26,7 +26,7 @@ La pantalla principal durante la conducción.
 - **Fila superior:** iconos de estado del coche (luces, limpiaparabrisas, motor apagado/contacto/arrancado), incidentes con el límite de la sesión, delta en vivo frente a la mejor vuelta, tiempo de sesión, posición y vuelta.
 - **Sectores:** bajo el delta, una barra por sector del circuito: morado si es la mejor de la sesión en tu clase, verde si es tu mejor y amarillo si es más lento. El sector en curso aparece en gris y los pendientes muestran, atenuado, el color de la vuelta anterior.
 - **Centro:** marcha, velocidad y RPM.
-- **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa; con el [plugin](#plugin-de-simhub-opcional) puedes elegir cuáles salen, también en el derecho):
+- **Panel izquierdo intercambiable:** al tocarlo pasa por tres vistas (los puntos de la esquina indican cuál está activa; con el [plugin](#plugin-de-simhub-opcional) puedes elegir qué sale en cada panel):
   1. Gap con el coche de delante y el de detrás, cada uno en una tarjeta con el nombre del piloto, la clase de su coche (con su color) y su licencia con el Safety Rating (solo en iRacing).
   2. Relative de ±3 coches, una tarjeta por piloto: posición (subrayada con el color de su clase), nombre y dorsal, licencia con su Safety Rating, iRating, logo de la marca del coche y gap. Si otro coche tiene bandera negra, de avería o está descalificado, su tarjeta se rodea del color de la bandera (blanco, naranja o rojo) y junto al iRating sale una etiqueta con el icono. Licencia, SR, iRating y banderas solo salen en iRacing. En carrera la posición se actualiza en directo (la de su clase en multiclase); los doblados salen en azul y los que te van a doblar, en naranja.
   3. Tiempos: predicha, última y mejor.
@@ -43,6 +43,23 @@ La pantalla principal durante la conducción.
 - **Aviso de ajustes:** al cambiar TC, ABS, reparto de frenada o mapa motor, el panel izquierdo muestra en grande durante 2,5 s el ajuste, su valor nuevo y si sube o baja, y la celda correspondiente se rellena con el mismo color.
 - **Aviso de bandera:** un cartel parpadeante, como el del pit limiter, con el color de la bandera activa (verde, amarilla, azul, blanca, negra, a cuadros).
 - Aviso parpadeante de **PIT LIMITER**.
+
+### Qualy y Práctica
+
+Solo con el [plugin](#plugin-de-simhub-opcional): el dashboard cambia solo según el tipo de sesión, y en su panel puedes desactivar cualquiera de las dos para seguir con la de Carrera (práctica incluye pruebas, warmup y hotlap). Comparten con ella la fila superior, la marcha y la fila inferior.
+
+En cada una de las tres pantallas eliges qué vistas salen a la izquierda y a la derecha de la marcha, entre estas (un toque pasa de una a otra):
+
+| Vista | De serie en |
+|---|---|
+| Gaps delante y detrás, Relative | Carrera, izquierda |
+| Tiempos de vuelta | Carrera, Qualy y Práctica, izquierda |
+| Pedales, Mapa del circuito (a la derecha llevan encima iRating y SR) | Carrera, derecha |
+| Posición, pole provisional de tu clase, cuánto te falta y huecos en pista | Qualy, derecha |
+| Dónde pierdes tiempo: las cuatro curvas con más pérdida en la última vuelta, con un consejo (las de la pestaña Ingeniero) | Práctica, derecha |
+| Temperatura y presión de neumáticos, último consumo y temperatura de pista (iRacing solo actualiza las ruedas al parar en boxes) | Ninguna |
+
+Para cambiar de vista desde el volante, asigna un botón a la acción `ApexDashPlugin.Siguiente_<pantalla>_<lado>` (por ejemplo, `Siguiente_qualy_d`) en **Controls and events**.
 
 ### Pitwall
 
@@ -98,7 +115,7 @@ También guarda un **historial de vueltas** por circuito y coche (tiempo, si es 
 
 En el menú de SimHub, **Apex Dash** abre el panel del plugin, donde puedes:
 
-- en la pestaña **Pantalla de Carrera**, elegir qué vistas salen en los paneles izquierdo y derecho (al menos una por lado), con una imagen de cada una;
+- en la pestaña **Pantallas**, activar las pantallas de qualy y práctica y elegir, para cada pantalla, qué vistas salen en los paneles izquierdo y derecho (al menos una por lado), con una imagen de cada una;
 - poner tu nombre y dorsal para la pantalla de espera;
 - elegir el color de tema de todo el dashboard: el cian original, gules, borgoña, púrpura, lapislázuli, verdigrís, musgo, oro viejo o cobre;
 - comparar solo con las vueltas de la sesión en lugar de con la guardada;

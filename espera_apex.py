@@ -7,7 +7,7 @@ import random
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-from generar_apex_dash import H, LABEL, OUT_W, SX, W, WHITE, base, goto_button, js, text
+from generar_apex_dash import H, HAY_PLUGIN, LABEL, OUT_W, SX, W, WHITE, base, goto_button, js, show_if, text
 from tema_apex import color_js
 
 FUENTE = "Eurostar"          # Eurostar Black Extended de DashFonts, con el nombre que entiende SimHub
@@ -215,5 +215,10 @@ def _reloj():
             _enlazar(estado, TextColor=f"return {color_js()};")]
 
 
-def items(carrera_sid):
-    return _fondo() + _dorsal() + _piloto() + _reloj() + [goto_button("Espera abrir", 0, 0, W, H, carrera_sid)]
+def items(fija_sid, plugin_sid):
+    """Un toque abre Carrera: la del plugin si esta instalado y la fija si no."""
+    botones = []
+    for nombre, sid, cond in (("Espera abrir", fija_sid, f"!({HAY_PLUGIN})"),
+                              ("Espera abrir con plugin", plugin_sid, HAY_PLUGIN)):
+        botones += show_if([goto_button(nombre, 0, 0, W, H, sid)], cond)
+    return _fondo() + _dorsal() + _piloto() + _reloj() + botones

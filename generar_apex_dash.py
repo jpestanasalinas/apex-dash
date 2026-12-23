@@ -743,56 +743,61 @@ def adjust_highlight(key, l, t, w, h):
             js_text(f"Aviso {key} valor", l, t + 34, w, h - 40, 56, f"{JS_ADJ} return a[1] || '';", shown)]
 
 
-# ---------- vistas de los paneles tactiles de Carrera ----------
-# El panel del plugin deja ocultar vistas (ApexDashPlugin.Ocultas: claves separadas por comas; sin plugin
-# se ven todas). Por eso la pantalla numero `pos` de un lado no muestra una vista fija, sino la que hace
-# `pos` entre las elegidas.
-def views_js(views):
-    """Deja en `on` las claves de las vistas elegidas (todas si no queda ninguna)."""
-    keys = json.dumps([k for k, _ in views]).replace('"', "'")
-    return ("const o = ',' + ($prop('ApexDashPlugin.Ocultas') || '') + ',';"
-            f" let on = {keys}.filter(k => o.indexOf(',' + k + ',') < 0); if (!on.length) on = {keys};")
-
-
-def show_if(items, pre, cond):
+# ---------- paneles tactiles ----------
+def show_if(items, cond):
     """Anade una condicion de visibilidad (JS) a la que ya tuviera cada elemento."""
     for it in items:
         old = it.get("Bindings", {}).get("Visible")
-        expr = f"{pre} return {cond};"
+        expr = f"return {cond};"
         if old:
             assert old["Formula"]["Interpreter"] == 1, it["Name"]  # solo se pueden combinar formulas JS
-            expr = f"{pre} if (!({cond})) return false; return (function(){{ {old['Formula']['Expression']} }})();"
+            expr = f"if (!({cond})) return false; return (function(){{ {old['Formula']['Expression']} }})();"
         it.setdefault("Bindings", {})["Visible"] = js(expr)
     return items
 
 
+def page_dot(i, x, t):
+    dot = rect(f"Punto {i}", x, t + 12, 6, 6, radius=3)
+    dot["Width"] = 6.0  # circulos, sin estirar
+    return dot
+
+
+# Sin plugin: paneles de Carrera con las vistas fijas; cada combinacion es una pantalla y el toque navega.
 def swap_panel(views, pos, l, t, w, h):
-    """Todas las vistas de un panel, visible solo la que toca, y sus puntos de pagina."""
-    pre, cur = views_js(views), f"Math.min({pos}, on.length - 1)"
+    """La vista `pos` de un panel y sus puntos de pagina."""
+    it = views[pos][1](l, t, w, h)
+    for i in range(len(views)):
+        dot = page_dot(i, l + w - 14 - (len(views) - 1 - i) * 11, t)
+        dot["BackgroundColor"] = ACCENT if i == pos else "#FF3A424D"
+        it.append(dot)
+    return it
+
+
+# Con plugin: cada panel lleva todas las vistas y el plugin dice cual toca (las que elija el usuario en
+# cada pantalla). El toque lanza una accion suya, que tambien se puede asignar a un boton del volante.
+def plugin_panel(panel, views, l, t, w, h):
+    prop = f"ApexDashPlugin.%s_{panel}"
     it = []
     for key, view in views:
-        it += show_if(view(l, t, w, h), pre, f"on[{cur}] === '{key}'")
+        it += show_if(view(l, t, w, h), f"String($prop('{prop % 'Vista'}') || '') === '{key}'")
+    total, pos = f"(Number($prop('{prop % 'Total'}')) || 0)", f"(Number($prop('{prop % 'Pos'}')) || 0)"
     for i in range(len(views)):
-        dot = rect(f"Punto {i}", l, t + 12, 8, 8, radius=4)
-        dot["Width"] = 8.0  # circulos, sin estirar
+        dot = page_dot(i, l, t)
         dot["Bindings"] = {
-            "Visible": js(f"{pre} return on.length > 1 && {i} < on.length;"),
-            "Left": js(f"{pre} return ({l + w - 18} - (on.length - 1 - {i}) * 16) * {SX};"),
-            "BackgroundColor": js(f"{pre} return {i} === {cur} ? '{ACCENT}' : '#FF3A424D';"),
+            "Visible": js(f"return {total} > 1 && {i} < {total};"),
+            "Left": js(f"return ({l + w - 14} - ({total} - 1 - {i}) * 11) * {SX};"),
+            "BackgroundColor": js(f"return {i} === {pos} ? '{ACCENT}' : '#FF3A424D';"),
         }
         it.append(dot)
     return it
 
 
-def swap_buttons(name, views, pos, l, t, w, h, targets):
-    """Zona tactil del panel: pasa a la siguiente vista elegida o vuelve a la primera."""
-    pre = views_js(views)
-    it = []
-    if pos + 1 < len(views):
-        it += show_if([goto_button(name, l, t, w, h, targets[pos + 1])], pre, f"on.length > {pos + 1}")
-    if pos > 0:
-        it += show_if([goto_button(name + " (primera)", l, t, w, h, targets[0])], pre, f"on.length <= {pos + 1}")
-    return it
+def next_view_button(panel, l, t, w, h):
+    """Zona tactil del panel: pasa a la siguiente vista elegida."""
+    b = goto_button(f"Toque {panel}", l, t, w, h, None)
+    del b["Behavior"]
+    b["TriggerAction"] = f"ApexDashPlugin.Siguiente_{panel}"
+    return b
 
 
 # ---------- PANTALLA 1: CARRERA ----------
@@ -820,30 +825,17 @@ def remap_race_rows(items):
     return items
 
 
-def race(view, right, left_targets, right_targets):
-    it = []  # sin luces de cambio: ya las tiene el volante
-    # zona superior: y 64..570 ; fila inferior: y 580..700
+def top_blocks():
+    """Fila superior (y 64..174): estado del coche, delta con sectores y sesion."""
     # izquierda: estado del coche con iconos (luces, limpia, motor)
-    it += status_block(24, 64, 290, 110)
+    it = status_block(24, 64, 290, 110)
     it += incident_block(324, 64, 120, 110)
-    # izquierda: panel intercambiable (toque -> siguiente vista)
-    it += swap_panel(LEFT_VIEWS, view, 24, 184, 420, 386)
-    # centro: delta arriba, marcha y velocidad debajo
+    # centro: delta
     it.append(rect("Delta bg", 454, 64, 372, 82, bg_expr=f"if({DELTA} < 0, '#FF0B3D23', '#FF3D0B12')"))
     it.append(text("Delta", 454, 64, 372, 82, 64, bold=True,
                    expr=f"format({DELTA}, '+0.000;-0.000')",
                    color_expr=f"if({DELTA} < 0, '{GREEN}', '{RED}')"))
     it += sector_bars(454, 152, 372, 22)
-    it.append(rect("Centro bg", 454, 184, 372, 386))
-    it.append(text("Marcha", 454, 188, 372, 252, 240, expr=f"isnull([{G}Gear],'N')", bold=True,
-                   color_expr=f"if({REDLINE}, '{RED}', '{WHITE}')"))
-    it.append(text("Velocidad", 454, 438, 372, 70, 60,
-                   expr=f"format(isnull([{G}SpeedKmh],0),'0')", bold=True))
-    it.append(label("Kmh", 454, 504, 372, "KM/H"))
-    it.append(text("RPM", 454, 530, 372, 36, 26, color=LABEL,
-                   expr=f"format(isnull([{G}Rpms],0),'0') + ' RPM'"))
-    it += pit_limiter_overlay()
-    it += flag_overlay()
     # derecha: bloque de sesion (tiempo, posicion, vueltas)
     it += triple_block("Sesion", 836, 64, 420, 110, [
         ("TIEMPO", 160, f"format(isnull([{G}SessionTimeLeft],'00:00:00'), 'hh\\\\:mm\\\\:ss')", None),
@@ -851,10 +843,25 @@ def race(view, right, left_targets, right_targets):
         ("VUELTA", 130, f"format(isnull([{G}CurrentLap],0),'0') + if(isnull([{G}TotalLaps],0) > 0, "
                         f"'/' + format([{G}TotalLaps],'0'), '')", None),
     ])
-    # iRating estimado y tendencia de Safety Rating, lado a lado
-    it += rating_cells(836, 184, 205, 110, 10)
-    # derecha abajo: panel intercambiable (pedales / mapa)
-    it += swap_panel(RIGHT_VIEWS, right, 836, 304, 420, 266)
+    return it
+
+
+def gear_block():
+    """Centro: marcha, velocidad y RPM, con los carteles de limitador y bandera encima."""
+    it = [rect("Centro bg", 454, 184, 372, 386)]
+    it.append(text("Marcha", 454, 188, 372, 252, 240, expr=f"isnull([{G}Gear],'N')", bold=True,
+                   color_expr=f"if({REDLINE}, '{RED}', '{WHITE}')"))
+    it.append(text("Velocidad", 454, 438, 372, 70, 60,
+                   expr=f"format(isnull([{G}SpeedKmh],0),'0')", bold=True))
+    it.append(label("Kmh", 454, 504, 372, "KM/H"))
+    it.append(text("RPM", 454, 530, 372, 36, 26, color=LABEL,
+                   expr=f"format(isnull([{G}Rpms],0),'0') + ' RPM'"))
+    return it + pit_limiter_overlay() + flag_overlay()
+
+
+def bottom_row():
+    """Fila inferior (y 580..700): ayudas y combustible, y el aviso al cambiar un ajuste."""
+    it = []
     # fila inferior izquierda: TC, ABS, BB, MAP
     aids = [("TC", "TCLevel", "0"), ("ABS", "ABSLevel", "0"), ("BB", "BrakeBias", "0.0"), ("MAP", "EngineMap", "0")]
     aw = (802 - 3 * 10) / 4
@@ -877,13 +884,173 @@ def race(view, right, left_targets, right_targets):
         ("LAPS", 140, f"if({RL} <= 0, '--', format({RL},'0.0'))",
          f"if({RL} > 0 and {RL} < 2, '{RED}', '{WHITE}')"),
     ], size=38)
-    it += adjust_popup(24, 184, 420, 386)  # tapa el panel izquierdo, no la marcha ni el delta
-    # reparto vertical final: fila superior baja (TOP_ROW px) y el resto para los paneles de abajo
+    return it + adjust_popup(24, 184, 420, 386)  # tapa el panel izquierdo, no la marcha ni el delta
+
+
+def with_ratings(view):
+    """Vista del panel derecho con el iRating estimado y la tendencia de SR encima."""
+    return lambda l, t, w, h: rating_cells(l, t, 205, 110, 10) + view(l, t + 120, w, h - 120)
+
+
+def race(view, right, left_targets, right_targets):
+    """Carrera sin plugin."""
+    it = []  # sin luces de cambio: ya las tiene el volante
+    # zona superior: y 64..570 ; fila inferior: y 580..700
+    it += top_blocks()
+    # izquierda: panel intercambiable (toque -> siguiente vista)
+    it += swap_panel(LEFT_VIEWS, view, 24, 184, 420, 386)
+    # centro: marcha y velocidad debajo del delta
+    it += gear_block()
+    # derecha: iRating y SR, y debajo el otro panel intercambiable (pedales / mapa)
+    it += rating_cells(836, 184, 205, 110, 10)
+    it += swap_panel(RIGHT_VIEWS, right, 836, 304, 420, 266)
+    it += bottom_row()
     # las zonas tactiles van encima de todo
-    it += swap_buttons("Toque panel izquierdo", LEFT_VIEWS, view, 24, 184, 420, 386, left_targets)
-    it += swap_buttons("Toque panel derecho", RIGHT_VIEWS, right, 836, 304, 420, 266, right_targets)
+    it.append(goto_button("Toque panel izquierdo", 24, 184, 420, 386, left_targets[(view + 1) % len(LEFT_VIEWS)]))
+    it.append(goto_button("Toque panel derecho", 836, 304, 420, 266, right_targets[(right + 1) % len(RIGHT_VIEWS)]))
+    # reparto vertical final: fila superior baja (TOP_ROW px) y el resto para los paneles de abajo
     remap_race_rows(it)
     return it
+
+
+# ---------- CARRERA, QUALY Y PRACTICA CON PLUGIN ----------
+# Las tres son iguales salvo por las vistas elegidas en cada una (por defecto, en Core/Paneles.cs).
+def session_screen(kind):
+    left = LEFT_VIEWS + RIGHT_VIEWS + EXTRA_VIEWS
+    right = LEFT_VIEWS + [(k, with_ratings(v)) for k, v in RIGHT_VIEWS] + EXTRA_VIEWS
+    it = top_blocks()
+    it += plugin_panel(f"{kind}_i", left, 24, 184, 420, 386)
+    it += gear_block()
+    it += plugin_panel(f"{kind}_d", right, 836, 184, 420, 386)
+    it += bottom_row()
+    it.append(next_view_button(f"{kind}_i", 24, 184, 420, 386))
+    it.append(next_view_button(f"{kind}_d", 836, 184, 420, 386))
+    return remap_race_rows(it)
+
+
+JS_SECONDS = ("function sec(v){ if (v === null || v === undefined) return 0; const s = String(v);"
+              " const m = s.match(/(\\d+):(\\d+):(\\d+(?:\\.\\d+)?)/);"
+              " const x = m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : parseFloat(s); return x > 0 ? x : 0; }")
+# mejor vuelta de mi clase en la sesion (la pole provisional)
+JS_POLE = (JS_SECONDS +
+           " function pole(){ const me = getplayerleaderboardposition(); if (!(me > 0)) return 0;"
+           f" const tot = parseInt($prop('{G}OpponentsCount')) || 0;"
+           " const cls = p => String((typeof drivercarclass === 'function' ? drivercarclass(p) : '') || drivercarclasscolor(p) || '');"
+           " const mc = cls(me); let best = 0; for (let p = 1; p <= tot + 1; p++) {"
+           " if (!driveravailable(p) || cls(p) !== mc) continue; const t = sec(driverbestlap(p));"
+           " if (t > 0 && (!best || t < best)) best = t; } return best; }")
+
+
+def view_qualy(l, t, w, h):
+    """Posicion, pole provisional de la clase y huecos en pista para preparar la vuelta."""
+    pos = f"isnull([{G}Position],0)"
+    half, x2 = (w - 10) / 2, l + (w - 10) / 2 + 10
+    it = cell("Posicion", l, t, w, 130, "POSICION", f"if({pos} <= 0, '--', 'P' + format({pos},'0'))", size=72)
+    pole = cell("Pole", l, t + 140, half, 116, "POLE", "'-:--.---'", size=30)
+    pole[2]["Bindings"]["Text"] = js(
+        f"{JS_POLE} const t = pole(); if (!t) return '-:--.---'; const ms = Math.round(t * 1000);"
+        " const s = (ms % 60000) / 1000;"
+        " return Math.floor(ms / 60000) + ':' + (s < 10 ? '0' : '') + s.toFixed(3);")
+    gap = cell("A la pole", x2, t + 140, half, 116, "A LA POLE", "'--'", size=36)
+    best = f"{JS_POLE} const t = pole(), mine = sec($prop('{G}BestLapTime'));"
+    gap[2]["Bindings"]["Text"] = js(f"{best} return t && mine ? '+' + Math.max(0, mine - t).toFixed(3) : '--';")
+    gap[2]["Bindings"]["TextColor"] = js(
+        f"{best} return t && mine && mine <= t + 0.0005 ? '{PURPLE}' : '{WHITE}';")
+    it += pole + gap
+    for lab, slot, x in (("HUECO DELANTE", "DriverAhead_00", l), ("HUECO DETRAS", "DriverBehind_00", x2)):
+        e = f"isnull([{P}{slot}_Gap],0)"
+        it += cell(lab.title(), x, t + 266, half, h - 266, lab, f"if({e} = 0, '--', format({e}, '0.0;0.0'))", size=56)
+    return it
+
+
+def view_tyres(l, t, w, h):
+    """Neumaticos (temperatura media y presion), consumo de la ultima vuelta y temperatura de la pista.
+    iRacing solo actualiza las ruedas al parar en boxes; por eso no sale de serie en ninguna pantalla."""
+    it = []
+    half, x2 = (w - 10) / 2, l + (w - 10) / 2 + 10
+    wheels = [("FrontLeft", "DI", l, t), ("FrontRight", "DD", x2, t),
+              ("RearLeft", "TI", l, t + 133), ("RearRight", "TD", x2, t + 133)]
+    for name, code, x, y in wheels:
+        e = f"isnull([{G}TyreTemperature{name}Middle],0)"
+        pe = f"isnull([{G}TyrePressure{name}],0)"
+        it.append(rect(f"Rueda {code}", x, y, half, 123, bg_expr=temp_color(e)))
+        it.append(text(f"Rueda {code} temp", x, y + 6, half, 70, 52, bold=True,
+                       expr=f"if({e} <= 0, '--', format({e},'0'))"))
+        it.append(text(f"Rueda {code} presion", x, y + 80, half, 34, 24,
+                       expr=f"'{code}  ' + if({pe} <= 0, '--', format({pe},'0.0'))"))
+    last = f"isnull([{C}Fuel_LastLapConsumption],0)"
+    road = f"isnull([{G}RoadTemperature],0)"
+    it += cell("Consumo ultima", l, t + 266, half, h - 266, "ULT. CONSUMO",
+               f"if({last} <= 0, '--', format({last},'0.00'))", size=48)
+    it += cell("Pista", x2, t + 266, half, h - 266, "PISTA",
+               f"if({road} <= 0, '--', format({road},'0.0') + '°')", size=48)
+    return it
+
+
+CORNER_ROWS = 4
+
+
+def view_corners(l, t, w, h):
+    """Las curvas donde mas tiempo se pierde en la ultima vuelta, con el analisis de la pestana Ingeniero."""
+    from pitwall_apex import ijtext
+    it = [rect("Curvas bg", l, t, w, h),
+          text("Curvas titulo", l + 14, t + 6, 230, 28, 18, static="DONDE PIERDES", color=ACCENT, align=0,
+               bold=True)]
+    it.append(ijtext("Curvas delta", l + w - 180, t + 6, 120, 28, 22,
+                     "if (!e || !e.rt) return ''; const v = e.lt - e.rt; return (v > 0 ? '+' : '') + v.toFixed(3);",
+                     align=2, bold=True,
+                     color_body="const s = $prop('variable.apxrec'); let e = null;"
+                                " try { e = s ? JSON.parse(s).e : null; } catch (x) {}"
+                                f" return !e || !e.rt || e.lt <= e.rt ? '{GREEN}' : '{RED}';"))
+    rh = (h - 40 - (CORNER_ROWS - 1) * 4 - 6) / CORNER_ROWS
+    for r in range(CORNER_ROWS):
+        y = t + 40 + r * (rh + 4)
+        pre = f"const c = e && e.c[{r}]; if (!c) return '';"
+        loss = "c.dt === null ? '--' : (c.dt > 0 ? '+' : '') + c.dt.toFixed(2)"
+        color = ("const s = $prop('variable.apxrec'); let c = null;"
+                 f" try {{ c = JSON.parse(s).e.c[{r}]; }} catch (x) {{}}")
+        it.append(rect(f"Curvas f{r} bg", l + 8, y, w - 16, rh, bg="#FF0B0E13", radius=6))
+        it.append(ijtext(f"Curvas f{r} curva", l + 16, y + 2, 120, rh / 2, 28, f"{pre} return 'C' + c.k;",
+                         bold=True, color=ACCENT))
+        it.append(ijtext(f"Curvas f{r} perdida", l + w - 176, y + 2, 160, rh / 2, 30, f"{pre} return {loss};",
+                         align=2, bold=True,
+                         color_body=f"{color} return !c || c.dt === null ? '{LABEL}' : c.dt > 0.05 ? '{RED}'"
+                                    f" : c.dt < -0.05 ? '{GREEN}' : '{WHITE}';"))
+        it.append(ijtext(f"Curvas f{r} consejo", l + 16, y + rh / 2, w - 32, rh / 2 - 2, 18,
+                         f"{pre} return c.m;", color=LABEL))
+    # sin analisis todavia
+    vac = ijtext("Curvas vacio", l, t + 40, w, h - 40, 20,
+                 "return root.e.st || 'Completa una vuelta';", color=LABEL, align=1)
+    vac["BackgroundColor"] = PANEL
+    vac["Bindings"]["Visible"] = js("const s = $prop('variable.apxrec'); let e = null;"
+                                    " try { e = s ? JSON.parse(s).e : null; } catch (x) {} return !e;")
+    it.append(vac)
+    return it
+
+
+# vistas que solo hay con el plugin, ademas de las de los dos paneles
+EXTRA_VIEWS = [("clasificacion", view_qualy), ("neumaticos", view_tyres), ("curvas", view_corners)]
+
+
+# sin plugin (o con uno anterior, que no publica las vistas) se queda la Carrera de siempre
+HAY_PLUGIN = "String($prop('ApexDashPlugin.Vista_carrera_i') || '') !== ''"
+
+
+# tipo de sesion -> pantalla. iRacing: "Practice", "Offline Testing", "Warmup", "Lone Qualify"...; AC EVO:
+# "PRACTICE", "QUALIFY", "HOTLAP"...
+def session_enabled_js(kind):
+    """Formula JS que dice si esa pantalla (fija, carrera, qualy o practica) es la que toca."""
+    return (f"const st = String($prop('{G}SessionTypeName') || '').toLowerCase();"
+            " const on = p => String($prop('ApexDashPlugin.' + p)) === '1';"
+            f" const k = !({HAY_PLUGIN}) ? 'fija'"
+            " : st.indexOf('qual') >= 0 && on('PantallaQualy') ? 'qualy'"
+            " : /practice|test|warm|hotlap|time.?attack/.test(st) && on('PantallaPractica') ? 'practica' : 'carrera';"
+            f" return k === '{kind}';")
+
+
+def only_in(screen_dict, kind):
+    screen_dict["ScreenEnabledExpression"] = {"JSExt": 0, "Interpreter": 1, "Expression": session_enabled_js(kind)}
+    return screen_dict
 
 
 # ---------- PANTALLA 2: NEUMATICOS ----------
@@ -993,14 +1160,18 @@ def build(outdir):
                            race(v, r, sids[r], [row[v] for row in sids]),
                            0 if (v, r) == (0, 0) else 9, sid=sids[r][v], ingame=(v, r) == (0, 0))
                     for r in range(nr) for v in range(nl)]
+    race_screens = [only_in(x, "fija") for x in race_screens]
+    sessions = [only_in(screen(name, session_screen(kind), 5), kind)
+                for kind, name in (("carrera", "Carrera con plugin"), ("qualy", "Qualy"), ("practica", "Practica"))]
     import pitwall_apex
     pit = pitwall_apex.pitwall_screens(screen, [gid() for _ in pitwall_apex.TABS])
-    # rotacion normal: Carrera, Pitwall (Clasificacion), Neumaticos, Estrategia
-    screens = ([race_screens[0], pit[0], screen("Neumaticos", tyres(), 2), screen("Estrategia", strategy(), 3)]
+    # rotacion normal: Carrera (fija sin plugin; con el, Carrera, Qualy o Practica segun la sesion), Pitwall (Clasificacion), Neumaticos, Estrategia
+    screens = ([race_screens[0]] + sessions
+               + [pit[0], screen("Neumaticos", tyres(), 2), screen("Estrategia", strategy(), 3)]
                + race_screens[1:] + pit[1:])
     # la de espera va al final para no mover los indices de la rotacion
     import espera_apex
-    screens.append(screen("Espera", espera_apex.items(sids[0][0]), 4, ingame=False, idle=True))
+    screens.append(screen("Espera", espera_apex.items(sids[0][0], sessions[0]["ScreenId"]), 4, ingame=False, idle=True))
     import tema_apex
     tema_apex.aplicar(screens)
     dash = {"Version": 2, "Id": gid(), "BaseHeight": H, "BaseWidth": OUT_W, "BackgroundColor": BG,
@@ -1018,7 +1189,7 @@ def build(outdir):
                                                 variable("apxmet", "meteo_sesion.js"),
                                                 variable("apxrel", "relative_pilotos.js")]}
     meta = {"Category": None, "Title": NAME, "Description": "Dashboard propio para iRacing y AC EVO",
-            "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3],
+            "Author": None, "ScreenCount": float(len(screens)), "InGameScreensIndexs": [0, 1, 2, 3, 4, 5, 6],
             "IdleScreensIndexs": [len(screens) - 1], "MainPreviewIndex": 0, "IsOverlay": False, "ShowInTaskBar": True,
             "Width": float(OUT_W), "Height": float(H), "OverlaySizeWarning": True, "MetadataVersion": 2.0,
             "EnableOnDashboardMessaging": True, "PitScreensIndexs": []}

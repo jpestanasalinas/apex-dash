@@ -65,18 +65,35 @@
                 </StackPanel>
             </ScrollViewer>
         </styles:SHTabItem>
-        <styles:SHTabItem Header="PANTALLA DE CARRERA">
+        <styles:SHTabItem Header="PANTALLAS">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
+                    <styles:SHSection Title="PANTALLAS POR SESIÓN" ShowSeparator="True">
+                        <StackPanel>
+                            <styles:SHToggleCheckbox x:Name="PantallaQualy" Click="Ajuste_Click"
+                                                     Content="Pantalla propia en clasificación" />
+                            <styles:SHToggleCheckbox x:Name="PantallaPractica" Click="Ajuste_Click"
+                                                     Content="Pantalla propia en práctica" />
+                            <TextBlock Opacity="0.7" TextWrapping="Wrap"
+                                       Text="El dashboard cambia solo según el tipo de sesión. Las que desactives usan la pantalla de carrera." />
+                        </StackPanel>
+                    </styles:SHSection>
+                    <styles:SHSection Title="VISTAS DE CADA PANTALLA" ShowSeparator="True">
+                        <StackPanel>
+                            <TextBlock Margin="0,0,0,8" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Marca qué quieres ver a cada lado de la marcha. Al tocar un panel en el dashboard se pasa de una vista a otra, en este orden. Siempre queda al menos una. Las imágenes son de ejemplo." />
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="VerCarrera" Margin="0,0,16,0" GroupName="Pantalla" Content="Carrera" Tag="carrera" Checked="Pantalla_Checked" />
+                                <RadioButton Margin="0,0,16,0" GroupName="Pantalla" Content="Qualy" Tag="qualy" Checked="Pantalla_Checked" />
+                                <RadioButton GroupName="Pantalla" Content="Práctica" Tag="practica" Checked="Pantalla_Checked" />
+                            </StackPanel>
+                        </StackPanel>
+                    </styles:SHSection>
                     <styles:SHSection Title="PANEL IZQUIERDO" ShowSeparator="True">
                         <WrapPanel x:Name="VistasIzquierda" />
                     </styles:SHSection>
                     <styles:SHSection Title="PANEL DERECHO" ShowSeparator="True">
-                        <StackPanel>
-                            <WrapPanel x:Name="VistasDerecha" />
-                            <TextBlock Margin="0,4,0,0" Opacity="0.7" TextWrapping="Wrap"
-                                       Text="Marca las vistas que quieres ver. Al tocar el panel en el dashboard se pasa de una a otra, en este orden. Siempre queda al menos una por lado. Las imágenes son de ejemplo." />
-                        </StackPanel>
+                        <WrapPanel x:Name="VistasDerecha" />
                     </styles:SHSection>
                 </StackPanel>
             </ScrollViewer>

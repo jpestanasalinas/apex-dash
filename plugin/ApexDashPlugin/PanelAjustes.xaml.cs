@@ -32,8 +32,9 @@ namespace ApexDash
             Dorsal.Text = plugin.Ajustes.Dorsal;
             SoloSesion.IsChecked = plugin.Ajustes.SoloSesion;
             GuardarHistorial.IsChecked = plugin.Ajustes.GuardarHistorial;
-            CrearVistas(VistasIzquierda, Vista.Izquierda);
-            CrearVistas(VistasDerecha, Vista.Derecha);
+            PantallaQualy.IsChecked = plugin.Ajustes.PantallaQualy;
+            PantallaPractica.IsChecked = plugin.Ajustes.PantallaPractica;
+            VerCarrera.IsChecked = true;   // crea las vistas
             CrearColores();
             foreach (var _ in Columnas) Tabla.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Mostrar(null);
@@ -43,23 +44,31 @@ namespace ApexDash
             Unloaded += (s, e) => { reloj.Stop(); GuardarPiloto(); };
         }
 
-        private void CrearVistas(Panel donde, IReadOnlyList<Vista> lado)
+        private void Pantalla_Checked(object sender, RoutedEventArgs e)
         {
-            var ocultas = plugin.Ajustes.Ocultas;
-            foreach (var vista in lado)
+            var pantalla = (string)((RadioButton)sender).Tag;
+            CrearVistas(VistasIzquierda, pantalla + "_i");
+            CrearVistas(VistasDerecha, pantalla + "_d");
+        }
+
+        private void CrearVistas(Panel donde, string panel)
+        {
+            donde.Children.Clear();
+            var elegidas = Paneles.Elegidas(plugin.Ajustes.Paneles, panel);
+            foreach (var vista in Vista.Todas)
             {
-                var casilla = new SHToggleCheckbox { Content = vista.Nombre, IsChecked = !ocultas.Contains(vista.Clave) };
+                var casilla = new SHToggleCheckbox { Content = vista.Nombre, IsChecked = elegidas.Contains(vista) };
                 // la captura tambien marca y desmarca; atenuada si la vista no sale
                 var captura = new Image
                 {
                     Source = new BitmapImage(new Uri("pack://application:,,,/ApexDashPlugin;component/Capturas/" + vista.Clave + ".png")),
-                    Width = 262, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 8),
+                    Width = 180, Height = 150, Cursor = Cursors.Hand, Margin = new Thickness(0, 0, 0, 8),
                     Opacity = casilla.IsChecked == true ? 1 : 0.3,
                 };
                 RenderOptions.SetBitmapScalingMode(captura, BitmapScalingMode.HighQuality);
                 Action cambiar = () =>
                 {
-                    if (Vista.Cambiar(ocultas, lado, vista, casilla.IsChecked == true)) plugin.AplicarAjustes();
+                    if (Paneles.Cambiar(plugin.Ajustes.Paneles, panel, vista, casilla.IsChecked == true)) plugin.AplicarAjustes();
                     else casilla.IsChecked = true;
                     captura.Opacity = casilla.IsChecked == true ? 1 : 0.3;
                 };
@@ -172,6 +181,8 @@ namespace ApexDash
         {
             plugin.Ajustes.SoloSesion = SoloSesion.IsChecked == true;
             plugin.Ajustes.GuardarHistorial = GuardarHistorial.IsChecked == true;
+            plugin.Ajustes.PantallaQualy = PantallaQualy.IsChecked == true;
+            plugin.Ajustes.PantallaPractica = PantallaPractica.IsChecked == true;
             plugin.AplicarAjustes();
         }
 

@@ -118,8 +118,53 @@ def mapa():
     return img
 
 
+def celdas(filas, alto_fila):
+    """Vista de celdas (titulo, valor, color de fondo) repartidas en filas."""
+    ancho, alto = IZQUIERDA[2] - IZQUIERDA[0], IZQUIERDA[3] - IZQUIERDA[1]
+    img = Image.new("RGB", (ancho, alto), "#000000")
+    d = ImageDraw.Draw(img)
+    y = 0
+    for fila, h in zip(filas, alto_fila):
+        w = (ancho - 11 * (len(fila) - 1)) / len(fila)
+        for i, (lab, txt, fondo) in enumerate(fila):
+            x = i * (w + 11)
+            d.rounded_rectangle((x, y, x + w - 1, y + h), radius=8, fill=fondo)
+            d.text((x + w / 2, y + 24), lab, font=fuente(20), fill=LABEL if fondo == PANEL else WHITE, anchor="mm")
+            d.text((x + w / 2, y + h / 2 + 14), txt, font=fuente(36 if len(txt) > 5 else 52), fill=WHITE, anchor="mm")
+        y += h + 11
+    return img
+
+
+def clasificacion():
+    return celdas([[("POSICION", "P4", PANEL)],
+                   [("POLE", "1:47.102", PANEL), ("A LA POLE", "+0.182", PANEL)],
+                   [("HUECO DELANTE", "4.2", PANEL), ("HUECO DETRAS", "6.8", PANEL)]], (140, 130, 143))
+
+
+def neumaticos():
+    ok, alto = "#1E9E4A", "#B98A00"
+    return celdas([[("DI  27.1", "84", ok), ("DD  27.3", "97", alto)],
+                   [("TI  26.8", "82", ok), ("TD  26.9", "88", ok)],
+                   [("ULT. CONSUMO", "2.84", PANEL), ("PISTA", "31.5°", PANEL)]], (140, 130, 143))
+
+
+def curvas():
+    img = celdas([[("", "", PANEL)]], (IZQUIERDA[3] - IZQUIERDA[1],))
+    d = ImageDraw.Draw(img)
+    d.text((18, 24), "DONDE PIERDES", font=fuente(22), fill=ACCENT, anchor="lm")
+    filas = [("C4", "+0.21", "Frenas 14 m antes"), ("C9", "+0.14", "Paso por curva -5 km/h"),
+             ("C1", "+0.08", "Aceleras 18 m tarde"), ("C7", "+0.02", "OK")]
+    for i, (curva, perdida, consejo) in enumerate(filas):
+        y = 52 + i * 94
+        d.rounded_rectangle((10, y, img.width - 11, y + 86), radius=6, fill="#0B0E13")
+        d.text((24, y + 26), curva, font=fuente(36), fill=ACCENT, anchor="lm")
+        d.text((img.width - 24, y + 26), perdida, font=fuente(38), fill=RED, anchor="rm")
+        d.text((24, y + 64), consejo, font=fuente(24), fill=LABEL, anchor="lm")
+    return img
+
+
 if __name__ == "__main__":
     os.makedirs(SALIDA, exist_ok=True)
-    for vista in (gaps, relative, tiempos, pedales, mapa):
+    for vista in (gaps, relative, tiempos, pedales, mapa, clasificacion, neumaticos, curvas):
         vista().save(os.path.join(SALIDA, vista.__name__ + ".png"), optimize=True)
     print("OK:", SALIDA)

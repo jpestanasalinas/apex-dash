@@ -38,8 +38,16 @@ namespace ApexDash
         // null = sin plugin a efectos del dashboard, que vuelve a su propia grabadora
         private volatile string vueltaJson;
 
-        // cadena ya montada: SimHub la lee mientras el panel puede estar cambiando la lista
-        private volatile string ocultas = "";
+        // vista que se esta viendo en cada panel. No se modifica: cada cambio pone otro, porque SimHub lo lee
+        // mientras el panel de ajustes o un toque lo estan cambiando
+        private volatile Dictionary<string, Estado> paneles = new Dictionary<string, Estado>();
+        private readonly object cambio = new object();
+
+        private struct Estado
+        {
+            public string Vista;
+            public int Pos, Total;
+        }
 
         public PluginManager PluginManager { get; set; }
 
@@ -59,7 +67,9 @@ namespace ApexDash
             historial = new HistorialVueltas(Path.Combine(Carpeta, "Historial"), avisar);
             Ajustes = this.ReadCommonSettings("Ajustes", () => new Ajustes()) ?? new Ajustes();
             Ajustes.Ocultas = Ajustes.Ocultas ?? new HashSet<string>();
-            ocultas = string.Join(",", Ajustes.Ocultas);
+            Ajustes.Paneles = Ajustes.Paneles ?? new Dictionary<string, List<string>>();
+            Paneles.Migrar(Ajustes.Paneles, Ajustes.Ocultas);
+            ActualizarPaneles(null);
             grabadora = new GrabadoraVueltas(almacen, historial)
             {
                 SoloSesion = Ajustes.SoloSesion, GuardarHistorial = Ajustes.GuardarHistorial,
@@ -74,8 +84,18 @@ namespace ApexDash
             // color de acento de todo el dashboard (null = el original)
             this.AttachDelegate("Color", () => Tema.De(Ajustes.Tema).Color);
             this.AttachDelegate("ColorOscuro", () => Tema.De(Ajustes.Tema).ColorOscuro);
-            // vistas de los paneles de Carrera que no se muestran
-            this.AttachDelegate("Ocultas", () => ocultas);
+            // vista de cada panel de Carrera, Qualy y Practica; las acciones pasan a la siguiente
+            foreach (var panel in Paneles.Todos)
+            {
+                var p = panel;
+                this.AttachDelegate("Vista_" + p, () => paneles[p].Vista);
+                this.AttachDelegate("Pos_" + p, () => paneles[p].Pos);
+                this.AttachDelegate("Total_" + p, () => paneles[p].Total);
+                this.AddAction("Siguiente_" + p, (a, b) => ActualizarPaneles(p));
+            }
+            // pantallas propias de qualy y practica (0 = en esa sesion se ve la de Carrera)
+            this.AttachDelegate("PantallaQualy", () => Ajustes.PantallaQualy ? 1 : 0);
+            this.AttachDelegate("PantallaPractica", () => Ajustes.PantallaPractica ? 1 : 0);
             SimHub.Logging.Current.Info("Apex Dash: plugin iniciado");
         }
 
@@ -136,11 +156,30 @@ namespace ApexDash
         internal void AplicarAjustes()
         {
             this.SaveCommonSettings("Ajustes", Ajustes);
-            ocultas = string.Join(",", Ajustes.Ocultas);
+            ActualizarPaneles(null);
             var g = grabadora;
             if (g == null) return;
             g.SoloSesion = Ajustes.SoloSesion;
             g.GuardarHistorial = Ajustes.GuardarHistorial;
+        }
+
+        /// <summary>Recalcula lo que ensena cada panel, pasando de vista en el que se indique.</summary>
+        private void ActualizarPaneles(string avanzar)
+        {
+            lock (cambio)
+            {
+                var antes = paneles;
+                var ahora = new Dictionary<string, Estado>();
+                foreach (var panel in Paneles.Todos)
+                {
+                    var elegidas = Paneles.Elegidas(Ajustes.Paneles, panel);
+                    string actual = antes.TryGetValue(panel, out var e) ? e.Vista : null;
+                    if (panel == avanzar) actual = Paneles.Siguiente(elegidas, actual);
+                    int pos = Math.Max(0, Paneles.Posicion(elegidas, actual));
+                    ahora[panel] = new Estado { Vista = elegidas[pos].Clave, Pos = pos, Total = elegidas.Count };
+                }
+                paneles = ahora;
+            }
         }
 
         internal void BorrarReferencia() => grabadora?.BorrarReferencia();
