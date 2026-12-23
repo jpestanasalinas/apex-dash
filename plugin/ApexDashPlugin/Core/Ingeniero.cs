@@ -14,7 +14,7 @@ namespace ApexDash.Core
         private struct Datos
         {
             public double VMin, Abs, Tc;
-            public int? Frenada, Gas;                   // tramos desde el inicio de la curva
+            public int? Frenada, Gas;                   // tramos desde el inicio de la curva (Frenada puede ser negativa)
         }
 
         public static Analisis Analizar(VueltaCerrada v, double tiempo, VueltaCerrada re, double tiempoRef,
@@ -121,8 +121,11 @@ namespace ApexDash.Core
             }
             var o = new Datos { VMin = vmin };
             for (int k = 0; k <= vertice && o.Frenada == null; k++) if (v.B[W(c.A + k)] >= 15) o.Frenada = k;
+            // la curva empieza donde frena la referencia: si esta vuelta ya venia frenando, busca hacia atras donde empezo
+            if (o.Frenada == 0) while (o.Frenada > -M / 10 && v.B[W(c.A + o.Frenada.Value - 1)] >= 15) o.Frenada--;
+            int inicio = Math.Min(0, o.Frenada ?? 0);
             for (int k = vertice; k < n && o.Gas == null; k++) if (v.T[W(c.A + k)] >= 90) o.Gas = k;
-            o.Abs = MediaSi(v.Abs, v.B, Enumerable.Range(c.A, vertice + 1));
+            o.Abs = MediaSi(v.Abs, v.B, Enumerable.Range(c.A + inicio, vertice - inicio + 1));
             o.Tc = MediaSi(v.Tc, v.T, Enumerable.Range(c.A + vertice, n - vertice));
             return o;
         }

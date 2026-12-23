@@ -117,9 +117,11 @@ function cornerStats(L, cn) {
   let vmin = 1e9, im = 0;
   for (let k = 0; k < n; k++) { const v = L.s[W(cn.a + k)]; if (v < vmin) { vmin = v; im = k; } }
   let bp = null, tp = null, ab = 0, nb = 0, tc = 0, nt = 0;
-  for (let k = 0; k <= im; k++) {
+  for (let k = 0; k <= im && bp === null; k++) if (L.b[W(cn.a + k)] >= 15) bp = k;
+  // la curva empieza donde frena la referencia: si esta vuelta ya venia frenando, busca hacia atras donde empezo
+  if (bp === 0) while (bp > -M / 10 && L.b[W(cn.a + bp - 1)] >= 15) bp--;
+  for (let k = Math.min(0, bp); k <= im; k++) {
     const i = W(cn.a + k);
-    if (bp === null && L.b[i] >= 15) bp = k;
     if (L.b[i] > 5) { ab += L.a[i]; nb++; }
   }
   for (let k = im; k < n; k++) {
